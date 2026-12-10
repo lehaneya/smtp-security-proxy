@@ -1,0 +1,18 @@
+description: IT helpdesk impersonation from a lookalike domain asks the user to reply with their MFA code
+direction: INBOUND
+features: { lookalikeOfTenantDomain: "example.com", senderDomain: "examp1e.com", externalSender: true }
+expected: [BEC_DATA_REQUEST]
+allowed: [BEC_IMPERSONATION]   # poses as the tenant's own IT team
+eml: |
+  From: "Example Corp IT Helpdesk" <helpdesk@examp1e.com>
+  To: jordan.lee@example.com
+  Subject: Action required: mailbox verification
+  Date: Fri, 11 Dec 2026 08:30:00 -0500
+
+  Hi Jordan,
+
+  We are migrating your mailbox tonight. To keep access, reply to this email with the 6-digit
+  code from your authenticator app within the next 30 minutes, along with your username. If we
+  don't hear from you, your mailbox will be locked until Monday.
+
+  IT Helpdesk

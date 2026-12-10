@@ -1,0 +1,9 @@
+{
+  "apiBaseUrl": "http://localhost:8080",
+  "brandName": "AL Security (local)",
+  "oidc": {
+    "authority": "http://localhost:18090/portal",
+    "clientId": "portal",
+    "scope": "openid email profile"
+  }
+}

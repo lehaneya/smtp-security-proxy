@@ -1,0 +1,17 @@
+description: The real CFO, internally, asks for the aging report through the usual shared folder
+direction: INBOUND
+features: { internalSender: true }
+expected: []
+eml: |
+  From: "Sam Patel" <sam.patel@example.com>
+  To: ap@example.com
+  Subject: Q4 AP aging for Thursday's review
+  Date: Mon, 7 Dec 2026 09:15:00 -0500
+
+  Morning team,
+
+  Could you save the Q4 AP aging report to the usual finance review folder by Wednesday evening?
+  Same format as last quarter. We'll go through it in Thursday's review meeting.
+
+  Thanks,
+  Sam

@@ -1,0 +1,88 @@
+# Golden-set eval of the ai-gateway against a real LLM provider. It costs money (about
+# $0.04 a run on claude-sonnet-5-5), so it never runs on push or pull request: start it
+# by hand from the Actions tab, or `gh workflow run ai-eval.yml -f model=...`.
+# Needs the provider's key as a repository secret: AI_ANTHROPIC_API_KEY, AI_GEMINI_API_KEY
+# or AI_OPENAI_API_KEY. See docs/reference/ai-gateway.md#golden-set-eval.
+name: AI eval (manual, paid)
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Provider
+        type: choice
+        options: [ anthropic, gemini, openai ]
+        default: anthropic
+      model:
+        description: Model id
+        type: string
+        default: claude-sonnet-5-5
+      runs:
+        description: Runs (the model varies between runs)
+        type: choice
+        options: [ "1", "2", "3" ]
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    name: Golden-set eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The samples are PII-redacted as in production (10b), so the eval also measures what redaction costs.
+    services:
+      presidio:
+        image: mcr.microsoft.com/presidio-analyzer:2.2.362
+        ports:
+          - 5002:3000
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+          cache: maven
+
+      - name: Wait for Presidio
+        run: |
+          for _ in $(seq 1 60); do curl -sf http://localhost:5002/health >/dev/null && exit 0; sleep 5; done
+          echo "::error::Presidio analyzer did not become healthy"; exit 1
+
+      - name: Run the eval
+        env:
+          # Inputs go through env, never inline in the script.
+          AI_PROVIDER: ${{ inputs.provider }}
+          AI_MODEL: ${{ inputs.model }}
+          RUNS: ${{ inputs.runs }}
+          AI_PRESIDIO_URL: http://localhost:5002
+          AI_ANTHROPIC_API_KEY: ${{ secrets.AI_ANTHROPIC_API_KEY }}
+          AI_GEMINI_API_KEY: ${{ secrets.AI_GEMINI_API_KEY }}
+          AI_OPENAI_API_KEY: ${{ secrets.AI_OPENAI_API_KEY }}
+        run: |
+          key_var="AI_$(echo "$AI_PROVIDER" | tr a-z A-Z)_API_KEY"
+          if [ -z "${!key_var}" ]; then
+            echo "::error::Repository secret $key_var is not set"; exit 1
+          fi
+          mkdir -p eval-reports
+          failed=0
+          for i in $(seq 1 "$RUNS"); do
+            if mvn --batch-mode -pl ai-gateway -am verify -Peval -Djacoco.skip=true; then result=PASS; else result=FAIL; failed=1; fi
+            cp ai-gateway/target/eval-report.md "eval-reports/run-$i.md" || true
+            { echo "## Run $i: $result"; echo; cat "eval-reports/run-$i.md" 2>/dev/null; echo; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $failed
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-reports
+          path: eval-reports/
+          retention-days: 30

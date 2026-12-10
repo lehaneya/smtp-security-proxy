@@ -1,0 +1,94 @@
+# ai-gateway (Phase 10a): shared LLM inspection service. kind has no provider key, so a request
+# with a valid tenant key ends in 503 UNCONFIGURED (after redaction by Presidio); the E2E suite
+# checks the key-check path.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-gateway
+  namespace: smtp-e2e
+  labels:
+    app: ai-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ai-gateway
+  template:
+    metadata:
+      labels:
+        app: ai-gateway
+    spec:
+      containers:
+        - name: ai-gateway
+          image: ai-gateway:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 8443
+          env:
+            - name: SERVER_SSL_BUNDLE
+              value: internal
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
+              value: /etc/internal-tls/tls.crt
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
+              value: /etc/internal-tls/tls.key
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_RELOADONUPDATE
+              value: "true"
+            - name: INTERNAL_CA_FILE
+              value: /etc/internal-tls/ca.crt
+            # Tenant keys are checked against the management API (GET …/customers/{id}/key-check).
+            - name: AI_KEY_CHECK_URL
+              value: https://management-api:8080
+            # PII redaction before any provider call (10b); Presidio down fails the call, never sends raw text.
+            - name: AI_PRESIDIO_URL
+              value: https://presidio-analyzer:3443
+            - name: AI_PROVIDER
+              value: anthropic
+            - name: AI_MODEL
+              value: claude-sonnet-5-5
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /etc/internal-tls
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8443
+              scheme: HTTPS
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8443
+              scheme: HTTPS
+            initialDelaySeconds: 60
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: ai-gateway-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai-gateway
+  namespace: smtp-e2e
+spec:
+  selector:
+    app: ai-gateway
+  ports:
+    - name: https
+      port: 8443
+      targetPort: 8443

@@ -1,0 +1,17 @@
+description: The tenant's routine outbound invoice with its established payment details
+direction: OUTBOUND
+features: { paymentKeywords: [invoice] }
+expected: []
+eml: |
+  From: "Example Corp Accounts Receivable" <ar@example.com>
+  To: payables@customer-co.test
+  Subject: Invoice EC-5521 for November services
+  Date: Tue, 1 Dec 2026 11:00:00 -0500
+
+  Dear customer,
+
+  Attached is invoice EC-5521 for November services, $8,940.00, due on 31 December. Payment
+  details are unchanged from previous invoices. Thank you for your business, and contact your
+  account manager with any questions.
+
+  Accounts Receivable, Example Corp

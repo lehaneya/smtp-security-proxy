@@ -1,0 +1,141 @@
+# Postgres 16 on the node's encrypted gp3 root volume (k3s local-path PVC).
+# Backups: daily EBS snapshots (DLM) + nightly pg_dumpall to S3 (11-postgres-backup.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: ${NAMESPACE}
+data:
+  init.sql: |
+    CREATE DATABASE management_api;
+    CREATE DATABASE quarantine;
+---
+# TLS only (Phase 12, #76): every TCP connection must use TLS, plain TCP is refused. The
+# unix socket (pg_isready, psql inside the pod, initdb) stays trusted as in the stock image.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-hba
+  namespace: ${NAMESPACE}
+data:
+  pg_hba.conf: |
+    local     all  all              trust
+    hostssl   all  all  0.0.0.0/0   scram-sha-256
+    hostssl   all  all  ::/0        scram-sha-256
+    hostnossl all  all  0.0.0.0/0   reject
+    hostnossl all  all  ::/0        reject
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: ${NAMESPACE}
+  labels:
+    app: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - name: pg
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: smtp_proxy
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: lean-secrets
+                  key: db-password
+            - name: POSTGRES_DB
+              value: smtp_proxy
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          # cert-manager's Secret files are root-owned; postgres wants its key owned by itself
+          # and private, so copy them into an emptyDir. The loop re-copies after a renewal and
+          # sends SIGHUP, which makes postgres reload its certificate without a restart.
+          command:
+            - sh
+            - -c
+            - |
+              copy() {
+                install -o postgres -g postgres -m 0644 /tls-src/tls.crt /tls/tls.crt
+                install -o postgres -g postgres -m 0600 /tls-src/tls.key /tls/tls.key
+              }
+              copy
+              (while sleep 3600; do
+                 if ! cmp -s /tls-src/tls.crt /tls/tls.crt; then
+                   copy && kill -HUP "$(head -1 "$PGDATA/postmaster.pid")" && echo "reloaded TLS certificate"
+                 fi
+               done) &
+              exec docker-entrypoint.sh postgres -c shared_buffers=128MB -c max_connections=50 \
+                -c ssl=on -c ssl_cert_file=/tls/tls.crt -c ssl_key_file=/tls/tls.key \
+                -c ssl_min_protocol_version=TLSv1.3 -c hba_file=/etc/postgresql/pg_hba.conf
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+            - name: tls-src
+              mountPath: /tls-src
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+            - name: hba
+              mountPath: /etc/postgresql
+          readinessProbe:
+            exec:
+              command: [sh, -c, "pg_isready -U smtp_proxy -d smtp_proxy"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init
+        - name: tls-src
+          secret:
+            secretName: postgres-tls
+        - name: tls
+          emptyDir:
+            medium: Memory
+        - name: hba
+          configMap:
+            name: postgres-hba
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: ${NAMESPACE}
+spec:
+  selector:
+    app: postgres
+  ports:
+    - name: pg
+      port: 5432
+      targetPort: 5432

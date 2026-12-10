@@ -1,0 +1,17 @@
+description: The real payroll provider reminds HR to review employee records in its portal
+direction: INBOUND
+features: { knownVendor: "payroll-co.test", externalSender: true, bulkMail: true }
+expected: []
+eml: |
+  From: "Payroll Co" <noreply@payroll-co.test>
+  To: hr@example.com
+  Subject: Year-end checklist: review employee records by 15 January
+  Date: Wed, 2 Dec 2026 10:00:00 +0000
+
+  Hello,
+
+  Year-end is approaching. Please sign in to your Payroll Co dashboard and review employee names,
+  addresses and tax withholding before 15 January so W-2s are correct. Payroll Co will never ask
+  you to send employee data by email.
+
+  The Payroll Co team

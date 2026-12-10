@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: presidio-analyzer
+  namespace: ${NAMESPACE}
+  labels:
+    app: presidio-analyzer
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: presidio-analyzer
+  template:
+    metadata:
+      labels:
+        app: presidio-analyzer
+    spec:
+      containers:
+        - name: presidio-analyzer
+          # Pinned (multi-arch). Bump deliberately; :latest changes models silently.
+          image: mcr.microsoft.com/presidio-analyzer:2.2.362
+          ports:
+            - name: http
+              containerPort: 3000
+          # A cold start can hang with the gunicorn worker blocked before it loads the model (seen
+          # on a fresh kind cluster). The startup probe restarts a container that isn't serving
+          # /health within 5 minutes; the liveness probe restarts one that stops answering later.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 768Mi
+            limits:
+              memory: 1536Mi
+        # TLS in front of the Presidio analyzer, which has none of its own (Phase 12, #76).
+        - name: tls
+          image: ghostunnel/ghostunnel:v1.11.5-distroless
+          args:
+            - server
+            - --listen=0.0.0.0:3443
+            - --target=127.0.0.1:3000
+            - --cert=/tls/tls.crt
+            - --key=/tls/tls.key
+            - --disable-authentication   # TLS for confidentiality; callers authenticate as before
+            - --timed-reload=1h          # picks up cert-manager renewals
+          ports:
+            - name: tls
+              containerPort: 3443
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      volumes:
+        - name: tls
+          secret:
+            secretName: presidio-analyzer-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: presidio-analyzer
+  namespace: ${NAMESPACE}
+spec:
+  selector:
+    app: presidio-analyzer
+  ports:
+    # HTTPS (ghostunnel). Port 3000 (plain HTTP) is only used by the kubelet's probes.
+    - name: https
+      port: 3443
+      targetPort: 3443

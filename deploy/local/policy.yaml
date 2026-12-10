@@ -1,0 +1,33 @@
+# Dev policy that needs no scanner containers: inbound → :2526, outbound → :2527.
+# Tika runs in-process and rejects blocked attachment types in either direction.
+customerId: dev
+version: 1
+updatedAt: "2026-01-01T00:00:00Z"
+scanning:
+  clamav:   { enabled: false }
+  presidio: { enabled: false }
+  opennlp:  { enabled: false }
+  tika:
+    enabled: true
+    maxAttachmentBytes: 10485760
+    blockedMimeTypes:      # replaces Tika's built-in list; [] uses the built-in list
+      - application/x-msdownload   # Windows executables (.exe, .dll)
+      - application/x-dosexec
+      - application/x-sh           # shell scripts
+      - application/x-bat          # batch files
+# ClamAV and Presidio are disabled above, so they are skipped and no scanner containers are
+# needed. Use policy-scanners.yaml (run.sh proxy --scanners) to exercise malware/PII rules.
+rules:
+  - name: block-executables
+    condition: BLOCKED_MIME_TYPE
+    action: REJECT
+    rejectCode: 550
+    rejectMessage: "Attachment type not allowed"
+relay:
+  upstreamHost: localhost
+  upstreamPort: 2526
+  useTls: false
+  requireStartTls: false
+quarantine:
+  retentionDays: 1
+  adminNotificationEmail: admin@example.com

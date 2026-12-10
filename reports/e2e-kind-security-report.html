@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>SMTP Mail Security Proxy - Local Kind E2E Security Test Report</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #17202a; line-height: 1.42; margin: 36px; }
+    h1, h2, h3 { color: #102a43; }
+    h1 { font-size: 24px; margin-bottom: 4px; }
+    h2 { font-size: 18px; margin-top: 26px; border-bottom: 1px solid #d9e2ec; padding-bottom: 4px; }
+    h3 { font-size: 15px; margin-top: 18px; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; }
+    th, td { border: 1px solid #bcccdc; padding: 7px; vertical-align: top; font-size: 12px; }
+    th { background: #f0f4f8; text-align: left; }
+    code, pre { font-family: "Liberation Mono", Consolas, monospace; font-size: 11px; }
+    pre { background: #f7f9fb; border: 1px solid #d9e2ec; padding: 10px; white-space: pre-wrap; }
+    .status-fail { color: #b42318; font-weight: bold; }
+    .status-pass { color: #027a48; font-weight: bold; }
+    .muted { color: #52606d; }
+  </style>
+</head>
+<body>
+  <h1>SMTP Mail Security Proxy - Local Kind E2E Security Test Report</h1>
+  <p class="muted">Generated: 2026-05-03 17:25 America/Toronto<br>
+  Repository: <code>/home/aaron/source/smtp-mail-proxy</code><br>
+  Harness: <code>./deploy/kind/e2e-test.sh</code></p>
+
+  <h2>Executive Summary</h2>
+  <table>
+    <tr><th>Area</th><th>Result</th><th>Notes</th></tr>
+    <tr><td>Maven package</td><td class="status-pass">PASS</td><td>All modules packaged with <code>-DskipTests</code>.</td></tr>
+    <tr><td>Docker image build</td><td class="status-pass">PASS</td><td><code>smtp-proxy:local</code>, <code>management-api:local</code>, and <code>quarantine-service:local</code> built successfully after Docker access was granted.</td></tr>
+    <tr><td>kind bootstrap</td><td class="status-pass">PASS / PARTIAL</td><td>Core dependencies and manifests applied; app deployment rollout exposed failures.</td></tr>
+    <tr><td>E2E assertions</td><td class="status-fail">BLOCKED</td><td>Assertions did not run because <code>management-api</code> failed rollout.</td></tr>
+    <tr><td>Overall run</td><td class="status-fail">FAIL</td><td>The run ended with <code>error: timed out waiting for the condition</code>.</td></tr>
+  </table>
+
+  <h2>Run Timeline</h2>
+  <table>
+    <tr><th>Step</th><th>Observed Result</th></tr>
+    <tr><td>Initial unprivileged run</td><td>Stopped at Docker access: permission denied on <code>/var/run/docker.sock</code>.</td></tr>
+    <tr><td>Escalated full run</td><td>Built images and started kind, but the existing cluster served old <code>:local</code> pods; quarantine tenant provisioning returned HTTP 404.</td></tr>
+    <tr><td>Harness adjustment</td><td>Added rollout restart after loading fresh local images so kind uses the newly built images.</td></tr>
+    <tr><td>Final full run</td><td>Fresh app pods started; <code>management-api</code> entered <code>CrashLoopBackOff</code> due to Flyway checksum validation failure.</td></tr>
+  </table>
+
+  <h2>Bugs Found</h2>
+  <h3>BUG-1: kind bootstrap can use stale <code>:local</code> images and old running pods</h3>
+  <table>
+    <tr><th>Severity</th><td>High for local E2E reliability</td></tr>
+    <tr><th>Evidence</th><td>The first escalated run loaded new images but the cluster still had old pods such as <code>management-api-b5bfdf95-d9kff</code> aged 17 days. The suite then hit HTTP 404 for <code>POST /admin/v1/tenants/e2e_customer</code>.</td></tr>
+    <tr><th>Impact</th><td>Local E2E tests may run against stale code even after successful image builds, producing false failures or false passes.</td></tr>
+    <tr><th>Mitigation Applied</th><td>The new harness now runs <code>kubectl rollout restart</code> for <code>management-api</code>, <code>quarantine-service</code>, and <code>smtp-proxy</code> after <code>kind load docker-image</code>.</td></tr>
+    <tr><th>Recommended Fix</th><td>Move this behavior into <code>deploy/kind/bootstrap.sh</code> or use immutable image tags per run so Kubernetes always deploys the intended image.</td></tr>
+  </table>
+
+  <h3>BUG-2: Reused kind Postgres state breaks management-api startup after migration checksum changes</h3>
+  <table>
+    <tr><th>Severity</th><td>Critical for local E2E startup</td></tr>
+    <tr><th>Evidence</th><td><code>management-api</code> crashed during startup with <code>FlywayValidateException</code>: migration version 1 checksum mismatch. Applied checksum: <code>1161232597</code>; resolved checksum: <code>-1675011120</code>.</td></tr>
+    <tr><th>Impact</th><td>The full E2E suite cannot progress to SMTP/security assertions when an existing kind cluster has old schema history.</td></tr>
+    <tr><th>Likely Cause</th><td>The local kind stack reuses an existing cluster and Postgres pod/data. A migration file changed after it had already been applied.</td></tr>
+    <tr><th>Recommended Fix</th><td>For local E2E, either recreate the kind cluster/database on each run, add a controlled reset mode, or avoid editing applied migrations and create new versioned migrations instead. Do not use Flyway repair automatically unless explicitly intended.</td></tr>
+  </table>
+
+  <h3>BUG-3: management-api tenant lifecycle is not wired to quarantine-service in kind</h3>
+  <table>
+    <tr><th>Severity</th><td>Medium</td></tr>
+    <tr><th>Evidence</th><td>Crash logs include: <code>quarantine.admin.url is not set - tenant lifecycle calls to quarantine-service are disabled</code>.</td></tr>
+    <tr><th>Impact</th><td>Creating a customer in management-api does not provision the corresponding quarantine tenant in the kind environment. Manual or separate quarantine tenant provisioning is required.</td></tr>
+    <tr><th>Recommended Fix</th><td>Set <code>QUARANTINE_ADMIN_URL=http://quarantine-service:8081</code> and <code>QUARANTINE_API_KEY=quarantine-dev-key</code> in <code>deploy/kind/20-management-api.yaml</code>.</td></tr>
+  </table>
+
+  <h3>BUG-4: README/manual E2E fixture previously used an invalid tenant ID</h3>
+  <table>
+    <tr><th>Severity</th><td>Medium</td></tr>
+    <tr><th>Evidence</th><td>The tenant validator allows <code>^[a-z][a-z0-9_]{1,62}$</code>, but the previous kind fixture and README used <code>e2e-customer</code>.</td></tr>
+    <tr><th>Impact</th><td>Quarantine and tenant-scoped APIs reject hyphenated IDs with HTTP 400.</td></tr>
+    <tr><th>Mitigation Applied</th><td>The kind SMTP proxy policy/env and README examples were changed to <code>e2e_customer</code>.</td></tr>
+  </table>
+
+  <h2>Assertion Coverage Status</h2>
+  <table>
+    <tr><th>Test Group</th><th>Status</th><th>Reason</th></tr>
+    <tr><td>SMTP clean relay</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
+    <tr><td>EICAR malware rejection</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
+    <tr><td>PII quarantine</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
+    <tr><td>Quarantine list/get/release/delete</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
+    <tr><td>Management API auth and policy lifecycle</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
+    <tr><td>Metrics and health</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
+  </table>
+
+  <h2>Key Evidence</h2>
+  <h3>Final E2E output tail</h3>
+  <pre>[e2e] Restarting app deployments to pick up freshly loaded :local images
+deployment.apps/management-api restarted
+deployment.apps/quarantine-service restarted
+deployment.apps/smtp-proxy restarted
+Waiting for deployment "management-api" rollout to finish: 1 old replicas are pending termination...
+error: timed out waiting for the condition</pre>
+
+  <h3>management-api crash excerpt</h3>
+  <pre>org.flywaydb.core.api.exception.FlywayValidateException: Validate failed: Migrations have failed validation
+Migration checksum mismatch for migration version 1
+-&gt; Applied to database : 1161232597
+-&gt; Resolved locally    : -1675011120</pre>
+
+  <h3>Kubernetes final status excerpt</h3>
+  <pre>pod/management-api-686df84bd6-rn6lm      0/1     CrashLoopBackOff
+pod/management-api-b5bfdf95-d9kff        1/1     Running
+pod/quarantine-service-7df797897-5m5cq   1/1     Running
+pod/smtp-proxy-5766646466-2hwwz          1/1     Running</pre>
+
+  <h2>Artifacts</h2>
+  <table>
+    <tr><th>Artifact</th><th>Path</th></tr>
+    <tr><td>Full E2E output</td><td><code>/tmp/smtp-proxy-e2e-report/e2e-output.log</code></td></tr>
+    <tr><td>Kubernetes status</td><td><code>/tmp/smtp-proxy-e2e-report/k8s-status.txt</code></td></tr>
+    <tr><td>management-api crash log</td><td><code>/tmp/smtp-proxy-e2e-report/management-api-crash.log</code></td></tr>
+    <tr><td>quarantine-service log</td><td><code>/tmp/smtp-proxy-e2e-report/quarantine-service.log</code></td></tr>
+    <tr><td>smtp-proxy log</td><td><code>/tmp/smtp-proxy-e2e-report/smtp-proxy.log</code></td></tr>
+  </table>
+</body>
+</html>

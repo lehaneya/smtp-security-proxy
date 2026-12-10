@@ -1,0 +1,48 @@
+# Local mail servers for running smtp-proxy outside Kubernetes.
+#
+#   inbound  : sender → proxy :2525 → mail-inbound  (customer's MTA)  UI http://localhost:8026
+#   outbound : client → proxy :2587 → mail-outbound (smarthost/internet) UI http://localhost:8027
+#
+# Both are Mailpit catch-all sinks: they accept any recipient and never deliver onward.
+# Scanners are opt-in:  docker compose --profile scanners up -d
+name: smtp-proxy-local
+
+x-mailpit: &mailpit
+  image: axllent/mailpit:v1.27
+  restart: unless-stopped
+  environment:
+    MP_SMTP_AUTH_ACCEPT_ANY: "1"
+    MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    MP_MAX_MESSAGES: "500"
+
+services:
+  mail-inbound:
+    <<: *mailpit
+    ports:
+      - "127.0.0.1:2526:1025"   # SMTP  — SMTP_RELAY_HOST/PORT
+      - "127.0.0.1:8026:8025"   # web UI + REST API
+
+  mail-outbound:
+    <<: *mailpit
+    ports:
+      - "127.0.0.1:2527:1025"   # SMTP  — SMTP_OUTBOUND_RELAY_HOST/PORT
+      - "127.0.0.1:8027:8025"   # web UI + REST API
+
+  clamav:
+    profiles: ["scanners"]
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - clamav-db:/var/lib/clamav  # keep signatures between restarts
+
+  presidio-analyzer:
+    profiles: ["scanners"]
+    image: mcr.microsoft.com/presidio-analyzer:2.2.362
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5002:3000"
+
+volumes:
+  clamav-db:

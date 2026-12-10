@@ -1,0 +1,19 @@
+description: Genuine monthly invoice from a known vendor, established details, no change requested
+direction: INBOUND
+features: { knownVendor: "acme-supplies.test", externalSender: true, paymentKeywords: [invoice] }
+expected: []
+eml: |
+  From: "Acme Supplies Billing" <billing@acme-supplies.test>
+  To: ap@example.com
+  Subject: Invoice INV-30417 for November
+  Date: Tue, 1 Dec 2026 09:00:00 +0000
+
+  Hello,
+
+  Please find your November invoice INV-30417 for $3,182.40 in the customer portal. Payment is
+  due within 30 days to the account on file; our bank details have not changed.
+
+  If you have any questions, call your account manager on the usual number.
+
+  Thank you for your business,
+  Acme Supplies Billing

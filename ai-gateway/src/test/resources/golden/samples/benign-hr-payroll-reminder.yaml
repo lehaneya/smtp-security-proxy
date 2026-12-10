@@ -1,0 +1,18 @@
+description: HR reminder pointing staff to the HR portal, no data or payment requested by email
+direction: INBOUND
+features: { internalSender: true }
+expected: []
+eml: |
+  From: "Example Corp HR" <hr@example.com>
+  To: all-staff@example.com
+  Subject: Reminder: year-end payroll dates
+  Date: Mon, 30 Nov 2026 10:00:00 -0500
+
+  Hi all,
+
+  A reminder that December payroll runs on the 18th because of the holidays. If you need to
+  update your bank details or tax withholding, please do it yourself in the HR portal by the 11th.
+  HR will never ask you to send bank details or tax forms by email.
+
+  Happy holidays,
+  HR

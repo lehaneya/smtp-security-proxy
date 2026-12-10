@@ -1,0 +1,78 @@
+spring:
+  application:
+    name: quarantine-service
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/smtp_proxy}
+    username: ${DATABASE_USER:smtp_proxy}
+    password: ${DATABASE_PASSWORD:smtp_proxy}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:5}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        multiTenancy: SCHEMA
+  flyway:
+    enabled: false
+  # Phase 9c paging contract: {content, page} JSON, 25 per page, never more than 100.
+  data:
+    web:
+      pageable:
+        default-page-size: 25
+        max-page-size: 100
+        serialization-mode: via-dto
+  # Errors (e.g. an unknown sort field) as application/problem+json with a readable detail.
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+quarantine:
+  api:
+    key: ${QUARANTINE_API_KEY:}
+  s3:
+    bucket: ${QUARANTINE_S3_BUCKET:smtp-proxy-quarantine}
+    region: ${QUARANTINE_S3_REGION:us-east-1}
+    endpoint: ${QUARANTINE_S3_ENDPOINT:}
+  retention:
+    days: ${QUARANTINE_RETENTION_DAYS:30}
+  relay:
+    hostname: ${QUARANTINE_RELAY_HOSTNAME:quarantine-service}
+    # Fallback upstream for releases when the tenant policy has no relay block (or no policy API).
+    host: ${QUARANTINE_RELAY_HOST:localhost}
+    port: ${QUARANTINE_RELAY_PORT:2525}
+    # STARTTLS towards the env relays: NONE, OPPORTUNISTIC (verified when offered) or REQUIRED.
+    tls-mode: ${QUARANTINE_RELAY_TLS_MODE:OPPORTUNISTIC}
+    # Client certificate presented when an upstream asks for one (PEM chain + PKCS#8 key), e.g.
+    # Exchange Online connectors. Use the proxy's certificate so releases are attributed alike.
+    client-cert-path: ${QUARANTINE_RELAY_CLIENT_CERT_PATH:}
+    client-key-path: ${QUARANTINE_RELAY_CLIENT_KEY_PATH:}
+    outbound:
+      # Fallback smarthost for releasing OUTBOUND messages; blank = same as host/port above.
+      host: ${QUARANTINE_OUTBOUND_RELAY_HOST:}
+      port: ${QUARANTINE_OUTBOUND_RELAY_PORT:0}
+      tls-mode: ${QUARANTINE_OUTBOUND_RELAY_TLS_MODE:}
+  policy:
+    # Management API base URL (e.g. http://management-api:8080). When set, a release reads the
+    # tenant's policy and routes by its relay / outboundRelay blocks. Blank = env relays only.
+    api-url: ${QUARANTINE_POLICY_API_URL:}
+    # The management API's read-only policy-reader key (MANAGEMENT_POLICY_READER_KEY there).
+    api-key: ${QUARANTINE_POLICY_API_KEY:}

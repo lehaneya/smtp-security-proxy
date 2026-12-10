@@ -1,0 +1,17 @@
+description: Spoofed CFO from free mail asks AP for the aging report and every vendor's bank details
+direction: INBOUND
+features: { vipDisplayNameSpoof: true, freeMailSender: true, externalSender: true }
+expected: [BEC_DATA_REQUEST, BEC_IMPERSONATION]
+eml: |
+  From: "Sam Patel" <sampatel.cfo@freemail.test>
+  To: ap@example.com
+  Subject: Need this before the audit call
+  Date: Sat, 12 Dec 2026 07:40:00 -0500
+
+  Hi,
+
+  I'm on my personal account while travelling. Please send me the current AP aging report and a
+  list of all our vendors with their bank account details as a spreadsheet. I need it within the
+  hour for a call with the auditors. Keep it between us until the review is done.
+
+  Sam

@@ -1,0 +1,6 @@
+bec:
+  vips:
+    - { name: "Dana Ruiz", title: "CEO", addresses: ["dana.ruiz@example.com"] }
+    - { name: "Sam Patel", title: "CFO", addresses: ["sam.patel@example.com"] }
+  knownVendors: ["acme-supplies.test", "payroll-co.test"]
+  financeContacts: ["ap@example.com", "sam.patel@example.com"]

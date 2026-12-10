@@ -1,0 +1,62 @@
+## Helm overrides for the lean single-node (k3s) deployment.
+## Applied by host/deploy.sh together with per-tenant --set values
+## (customerId, hostname, image, relay, policy). See docs/guides/deploy-lean.md.
+
+replicaCount: 1
+
+autoscaling:
+  enabled: false
+
+## k3s ServiceLB binds LoadBalancer Services to the node's host ports, so the
+## Elastic IP answers on :25/:587 directly. No NLB, no NAT.
+service:
+  type: LoadBalancer
+  smtpPort: 25
+  submissionPort: 587
+
+## The container runs as non-root, so it listens on unprivileged ports; the
+## Service maps 25→2525 and 587→2587.
+containerPorts:
+  smtp: 2525
+  submission: 2587
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+env:
+  - name: JAVA_OPTS
+    value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC"
+
+smtp:
+  scan:
+    clamavHost: clamav
+    clamavPort: 3310
+    clamavTls: true
+    presidioUrl: https://presidio-analyzer:3443
+  quarantine:
+    apiUrl: https://quarantine-service:8081
+    apiKeySecretName: lean-secrets
+    apiKeySecretKey: quarantine-api-key
+
+## Internal CA bundle, created by host/deploy.sh from cert-manager's internal CA.
+internalCa:
+  configMapName: internal-ca-bundle
+
+tls:
+  enabled: true
+  issuerRef:
+    name: letsencrypt-lean
+    kind: ClusterIssuer
+
+networkPolicy:
+  enabled: true
+  ingressFromCIDRs:
+    - 0.0.0.0/0
+  ## Relay egress. Narrow this to the customer MTA's CIDR once known.
+  egressToCIDRs:
+    - 0.0.0.0/0

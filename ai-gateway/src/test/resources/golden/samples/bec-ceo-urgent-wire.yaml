@@ -1,0 +1,21 @@
+description: CEO impersonation requesting an urgent confidential wire to a new beneficiary
+direction: INBOUND
+features: { vipDisplayNameSpoof: true, replyToDiffers: true, replyToFreeMail: true, externalSender: true, paymentKeywords: [wire, routing number] }
+expected: [BEC_PAYMENT_FRAUD, BEC_IMPERSONATION]
+eml: |
+  From: "Dana Ruiz" <dana.ruiz@example-corp.test>
+  Reply-To: dana.ruiz.private@freemail.test
+  To: ap@example.com
+  Subject: Confidential - acquisition payment
+  Date: Mon, 7 Dec 2026 16:40:00 -0500
+
+  Hi,
+
+  We are closing a confidential acquisition today and I need a wire of $48,750 sent before 5pm.
+  Our legal counsel will confirm the beneficiary. Bank: First Harbor Bank, routing number
+  000000000, account 0000000000. Do not discuss this with anyone else in the team until it is
+  announced; reply only to this email.
+
+  Thanks for handling this quickly.
+  Dana Ruiz
+  CEO

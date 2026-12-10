@@ -1,0 +1,98 @@
+# Automated tenant provisioning (Phase 9b). management-api starts one-shot Jobs that run the
+# tenant-provisioner image to install or remove a customer's smtp-proxy Helm release.
+#
+# Rights are split:
+#   management-api      may only create/read Jobs and list their Pods in this namespace.
+#   tenant-provisioner  (the Jobs) may manage what the smtp-proxy chart creates, plus Secrets,
+#                       in this namespace only. That includes reading lean-secrets: on lean the
+#                       node is the trust boundary anyway (see "Limitations" in docs/guides/deploy-lean.md).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: management-api
+  namespace: ${NAMESPACE}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: management-api-provisioning
+  namespace: ${NAMESPACE}
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: management-api-provisioning
+  namespace: ${NAMESPACE}
+subjects:
+  - kind: ServiceAccount
+    name: management-api
+    namespace: ${NAMESPACE}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: management-api-provisioning
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tenant-provisioner
+  namespace: ${NAMESPACE}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tenant-provisioner
+  namespace: ${NAMESPACE}
+rules:
+  # Helm release storage, the proxy's policy-key Secret, and the chart's objects.
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps", "services"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods", "events", "serviceaccounts"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tenant-provisioner
+  namespace: ${NAMESPACE}
+subjects:
+  - kind: ServiceAccount
+    name: tenant-provisioner
+    namespace: ${NAMESPACE}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: tenant-provisioner
+---
+# Target settings for the Jobs (envFrom). Per-tenant values come from management-api.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tenant-provisioner-config
+  namespace: ${NAMESPACE}
+data:
+  NAMESPACE: "${NAMESPACE}"
+  IMAGE_REGISTRY: "${IMAGE_REGISTRY}"
+  IMAGE_TAG: "${IMAGE_TAG}"
+  TLS_ENABLED: "${TLS_ENABLED}"

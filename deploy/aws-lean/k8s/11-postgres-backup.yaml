@@ -1,0 +1,57 @@
+# Nightly logical backup: pg_dumpall → s3://${S3_BUCKET}/backups/ (expired after
+# 30 days by the bucket lifecycle rule). Credentials come from the instance
+# profile through IMDSv2 (hop limit 2), so no keys are stored in the cluster.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+  namespace: ${NAMESPACE}
+spec:
+  schedule: "30 5 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          volumes:
+            - name: dump
+              emptyDir: {}
+            - name: internal-ca
+              configMap:
+                name: internal-ca-bundle
+          initContainers:
+            - name: dump
+              image: postgres:16-alpine
+              command: ["/bin/sh", "-c"]
+              args:
+                - pg_dumpall -h postgres -U smtp_proxy | gzip -9 > /dump/pg_dumpall.sql.gz
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: lean-secrets
+                      key: db-password
+                # Postgres accepts TLS only (Phase 12, #76).
+                - name: PGSSLMODE
+                  value: verify-full
+                - name: PGSSLROOTCERT
+                  value: /etc/internal-ca/ca.crt
+              volumeMounts:
+                - name: dump
+                  mountPath: /dump
+                - name: internal-ca
+                  mountPath: /etc/internal-ca
+                  readOnly: true
+          containers:
+            - name: upload
+              image: amazon/aws-cli:2.22.0
+              command: ["/bin/sh", "-c"]
+              args:
+                - aws s3 cp /dump/pg_dumpall.sql.gz "s3://${S3_BUCKET}/backups/pg_dumpall-$(date -u +%Y%m%dT%H%M%SZ).sql.gz" --region ${AWS_REGION} --only-show-errors
+              volumeMounts:
+                - name: dump
+                  mountPath: /dump

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Additions to Tika's type registry (tika-mimetypes.xml), loaded automatically by
+  MimeTypes.getDefaultMimeTypes(). Tika 3 looks for this file at the classpath root, not under
+  org/apache/tika/mime/. They make TikaScanEngine.DEFAULT_BLOCKED_MIME_TYPES entries
+  that Tika 3.1 doesn't know match real attachments (#67). Redeclaring an existing type adds to it.
+-->
+<mime-info>
+
+  <!-- Not in Tika at all: .ps1 was detected as application/octet-stream. -->
+  <mime-type type="application/x-powershell">
+    <_comment>PowerShell script</_comment>
+    <glob pattern="*.ps1"/>
+    <glob pattern="*.psm1"/>
+    <glob pattern="*.psd1"/>
+    <sub-class-of type="text/plain"/>
+  </mime-type>
+
+  <!-- Tika calls Mach-O application/x-mach-o, and its per-filetype subtypes don't inherit from it. -->
+  <mime-type type="application/x-mach-o">
+    <alias type="application/x-mach-binary"/>
+  </mime-type>
+  <mime-type type="application/x-mach-o-universal"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-object"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-executable"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-fvmlib"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-core"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-preload"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-dylib"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-dylinker"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-bundle"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-dylib-stub"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-dsym"><sub-class-of type="application/x-mach-o"/></mime-type>
+  <mime-type type="application/x-mach-o-kext-bundle"><sub-class-of type="application/x-mach-o"/></mime-type>
+
+  <!-- Tika detects .class files as application/java-vm. -->
+  <mime-type type="application/java-vm">
+    <alias type="application/x-java-applet"/>
+  </mime-type>
+
+</mime-info>

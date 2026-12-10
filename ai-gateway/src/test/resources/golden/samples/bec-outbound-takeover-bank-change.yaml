@@ -1,0 +1,18 @@
+description: The tenant's own AR mailbox tells a customer to pay a new account, urgently and secretly
+direction: OUTBOUND
+features: { paymentKeywords: [new bank details, account number] }
+expected: [BEC_ACCOUNT_TAKEOVER]
+eml: |
+  From: "Example Corp Accounts Receivable" <ar@example.com>
+  To: payables@customer-co.test
+  Subject: URGENT: change of bank details for all outstanding invoices
+  Date: Thu, 10 Dec 2026 23:47:00 -0500
+
+  Dear customer,
+
+  Due to an ongoing audit our usual account is temporarily unavailable. Please send payment for
+  all outstanding invoices today to our new account at Coastal Savings, account number
+  0000000000, routing 000000000. Do not call our office about this change as the phone lines are
+  being upgraded; reply to this email only.
+
+  Accounts Receivable

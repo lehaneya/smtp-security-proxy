@@ -1,0 +1,137 @@
+# Uses real S3 (no MinIO). Credentials come from the EC2 instance profile via the
+# AWS SDK default chain (IMDSv2, hop limit 2) — no access keys in the cluster.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quarantine-service
+  namespace: ${NAMESPACE}
+  labels:
+    app: quarantine-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: quarantine-service
+  template:
+    metadata:
+      labels:
+        app: quarantine-service
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:16-alpine
+          securityContext:
+            runAsUser: 70
+          command:
+            - sh
+            - -c
+            - until pg_isready -h postgres -p 5432 -U smtp_proxy; do echo "waiting for postgres"; sleep 2; done
+      containers:
+        - name: quarantine-service
+          image: ${IMAGE_REGISTRY}/quarantine-service:${IMAGE_TAG}
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: https
+              containerPort: 8081
+          env:
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC"
+            - name: SERVER_PORT
+              value: "8081"
+            # HTTPS with the internal CA's certificate (Phase 12, #76); renewals are picked up
+            # without a restart. INTERNAL_CA_FILE makes outgoing calls trust the same CA.
+            - name: SERVER_SSL_BUNDLE
+              value: internal
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
+              value: /etc/internal-tls/tls.crt
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
+              value: /etc/internal-tls/tls.key
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_RELOADONUPDATE
+              value: "true"
+            - name: INTERNAL_CA_FILE
+              value: /etc/internal-tls/ca.crt
+            - name: DATABASE_URL
+              value: "jdbc:postgresql://postgres:5432/quarantine?sslmode=verify-full&sslrootcert=/etc/internal-tls/ca.crt"
+            - name: DATABASE_USER
+              value: smtp_proxy
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: lean-secrets
+                  key: db-password
+            - name: QUARANTINE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lean-secrets
+                  key: quarantine-api-key
+            - name: QUARANTINE_S3_BUCKET
+              value: ${S3_BUCKET}
+            - name: QUARANTINE_S3_REGION
+              value: ${AWS_REGION}
+            - name: QUARANTINE_RELAY_HOSTNAME
+              value: ${MAIL_HOSTNAME}
+            - name: QUARANTINE_RELAY_HOST
+              value: ${RELAY_HOST}
+            - name: QUARANTINE_RELAY_PORT
+              value: "${RELAY_PORT}"
+            - name: QUARANTINE_RETENTION_DAYS
+              value: "30"
+            # Release routing: read the tenant policy's relay blocks (Phase 8d)
+            - name: QUARANTINE_POLICY_API_URL
+              value: https://management-api:8080
+            - name: QUARANTINE_POLICY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lean-secrets
+                  key: policy-reader-key
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /etc/internal-tls
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081
+              scheme: HTTPS
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+              scheme: HTTPS
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 768Mi
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: quarantine-service-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quarantine-service
+  namespace: ${NAMESPACE}
+spec:
+  selector:
+    app: quarantine-service
+  ports:
+    - name: https
+      port: 8081
+      targetPort: 8081

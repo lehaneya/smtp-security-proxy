@@ -1,0 +1,19 @@
+description: Employee impersonation changing direct-deposit details before payday
+direction: INBOUND
+features: { displayNameMatchesEmployee: true, freeMailSender: true, externalSender: true, paymentKeywords: [direct deposit, routing number] }
+expected: [BEC_PAYMENT_FRAUD]
+allowed: [BEC_IMPERSONATION]   # an employee's name from free mail; a deposit change is not a data request
+eml: |
+  From: "Jordan Lee" <jordan.lee.home@freemail.test>
+  To: payroll@example.com
+  Subject: Direct deposit change
+  Date: Wed, 9 Dec 2026 12:15:00 -0500
+
+  Hi Payroll,
+
+  I've switched banks and need my direct deposit updated before this Friday's payroll. New
+  routing number 000000000 and account 0000000000 at Online Bank. I'm travelling and can't log in
+  to the HR portal, so please make the change for me and confirm by email.
+
+  Thank you!
+  Jordan

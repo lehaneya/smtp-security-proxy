@@ -1,0 +1,221 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "smtp-proxy.fullname" . }}
+  labels:
+    {{- include "smtp-proxy.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "smtp-proxy.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/policy: {{ include (print $.Template.BasePath "/configmap-policy.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "smtp-proxy.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: smtp-proxy
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: smtp
+              containerPort: {{ .Values.containerPorts.smtp }}
+              protocol: TCP
+            - name: submission
+              containerPort: {{ .Values.containerPorts.submission }}
+              protocol: TCP
+            - name: http-metrics
+              containerPort: {{ .Values.metrics.port }}
+              protocol: TCP
+          env:
+            - name: CUSTOMER_ID
+              value: {{ .Values.customerId | quote }}
+            - name: SMTP_HOSTNAME
+              value: {{ .Values.hostname | quote }}
+            - name: SMTP_PORT
+              value: {{ .Values.containerPorts.smtp | quote }}
+            - name: SMTP_SUBMISSION_PORT
+              value: {{ .Values.containerPorts.submission | quote }}
+            - name: SMTP_RELAY_HOST
+              value: {{ .Values.smtp.relay.host | quote }}
+            - name: SMTP_RELAY_PORT
+              value: {{ .Values.smtp.relay.port | quote }}
+            - name: SMTP_RELAY_TLS_MODE
+              value: {{ .Values.smtp.relay.tlsMode | default "OPPORTUNISTIC" | quote }}
+            {{- if .Values.smtp.relay.clientCertSecretName }}
+            - name: SMTP_RELAY_CLIENT_CERT_PATH
+              value: /etc/smtp-proxy/relay-client/tls.crt
+            - name: SMTP_RELAY_CLIENT_KEY_PATH
+              value: /etc/smtp-proxy/relay-client/tls.key
+            {{- end }}
+            - name: SMTP_MAX_MESSAGE_BYTES
+              value: {{ .Values.smtp.maxMessageBytes | quote }}
+            {{- if .Values.smtp.notificationFrom }}
+            - name: SMTP_NOTIFICATION_FROM
+              value: {{ .Values.smtp.notificationFrom | quote }}
+            {{- end }}
+            - name: SMTP_POLICY_FILE
+              value: "{{ .Values.smtp.policy.mountPath }}/{{ .Values.smtp.policy.fileName }}"
+            - name: SMTP_POLICY_API_URL
+              value: {{ .Values.smtp.policy.apiUrl | quote }}
+            {{- if .Values.smtp.policy.apiUrl }}
+            - name: SMTP_POLICY_API_KEY
+              {{- if .Values.smtp.policy.apiKeySecretName }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.smtp.policy.apiKeySecretName }}
+                  key: {{ .Values.smtp.policy.apiKeySecretKey }}
+              {{- else }}
+              value: {{ .Values.smtp.policy.apiKey | quote }}
+              {{- end }}
+            {{- end }}
+            - name: SMTP_POLICY_REFRESH_SECONDS
+              value: {{ .Values.smtp.policy.refreshSeconds | quote }}
+            - name: SMTP_TLS_ENABLED
+              value: {{ .Values.tls.enabled | quote }}
+            {{- if .Values.tls.enabled }}
+            - name: SMTP_TLS_CERT_PATH
+              value: "{{ .Values.tls.mountPath }}/tls.crt"
+            - name: SMTP_TLS_KEY_PATH
+              value: "{{ .Values.tls.mountPath }}/tls.key"
+            - name: SMTP_TLS_SELF_SIGNED
+              value: "false"
+            {{- end }}
+            - name: SMTP_TEMP_DIR
+              value: /var/cache/smtp-proxy
+            - name: SMTP_QUARANTINE_DIR
+              value: /var/cache/smtp-proxy/quarantine
+            {{- if .Values.smtp.scan.clamavHost }}
+            - name: CLAMAV_HOST
+              value: {{ .Values.smtp.scan.clamavHost | quote }}
+            - name: CLAMAV_PORT
+              value: {{ .Values.smtp.scan.clamavPort | quote }}
+            - name: CLAMAV_TLS
+              value: {{ .Values.smtp.scan.clamavTls | default false | quote }}
+            {{- end }}
+            {{- if .Values.smtp.scan.presidioUrl }}
+            - name: PRESIDIO_ANALYZER_URL
+              value: {{ .Values.smtp.scan.presidioUrl | quote }}
+            {{- end }}
+            {{- if .Values.smtp.quarantine.apiUrl }}
+            - name: SMTP_QUARANTINE_API_URL
+              value: {{ .Values.smtp.quarantine.apiUrl | quote }}
+            - name: SMTP_QUARANTINE_API_KEY
+              {{- if .Values.smtp.quarantine.apiKeySecretName }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.smtp.quarantine.apiKeySecretName }}
+                  key: {{ .Values.smtp.quarantine.apiKeySecretKey }}
+              {{- else }}
+              value: {{ .Values.smtp.quarantine.apiKey | quote }}
+              {{- end }}
+            {{- end }}
+            {{- if .Values.smtp.quarantine.allowLocal }}
+            - name: SMTP_QUARANTINE_ALLOW_LOCAL
+              value: "true"
+            {{- end }}
+            {{- if .Values.internalCa.configMapName }}
+            - name: INTERNAL_CA_FILE
+              value: /etc/smtp-proxy/internal-ca/ca.crt
+            {{- end }}
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.envFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: policy
+              mountPath: {{ .Values.smtp.policy.mountPath }}
+              readOnly: true
+            {{- if .Values.tls.enabled }}
+            - name: tls
+              mountPath: {{ .Values.tls.mountPath }}
+              readOnly: true
+            {{- end }}
+            {{- if .Values.smtp.relay.clientCertSecretName }}
+            - name: relay-client
+              mountPath: /etc/smtp-proxy/relay-client
+              readOnly: true
+            {{- end }}
+            {{- if .Values.internalCa.configMapName }}
+            - name: internal-ca
+              mountPath: /etc/smtp-proxy/internal-ca
+              readOnly: true
+            {{- end }}
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /var/cache/smtp-proxy
+          # Ready only once a valid policy is loaded (/healthz is 503 until then), so a
+          # rollout with a bad policy never takes traffic and the old pods keep serving.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http-metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          # Liveness stays a TCP check: a pod waiting for its policy is alive (it defers
+          # mail with 451) and restarting it would not help.
+          livenessProbe:
+            tcpSocket:
+              port: smtp
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: policy
+          configMap:
+            name: {{ include "smtp-proxy.policyConfigMapName" . }}
+        {{- if .Values.tls.enabled }}
+        - name: tls
+          secret:
+            secretName: {{ include "smtp-proxy.fullname" . }}-tls
+        {{- end }}
+        {{- if .Values.smtp.relay.clientCertSecretName }}
+        - name: relay-client
+          secret:
+            secretName: {{ .Values.smtp.relay.clientCertSecretName }}
+        {{- end }}
+        {{- if .Values.internalCa.configMapName }}
+        - name: internal-ca
+          configMap:
+            name: {{ .Values.internalCa.configMapName }}
+        {{- end }}
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

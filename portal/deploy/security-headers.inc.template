@@ -1,0 +1,10 @@
+# Included in every location (an add_header in a location replaces the server's). Rendered at
+# container start; ${CSP_CONNECT_SRC} lists the identity provider's origins and, when the API is
+# cross-origin, the API's. The same headers as CloudFront's response-headers policy.
+# style-src needs 'unsafe-inline': Fluent UI (Griffel) inserts its styles at runtime.
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ${CSP_CONNECT_SRC}; frame-src 'self' ${CSP_CONNECT_SRC}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" always;
+add_header Strict-Transport-Security "${HSTS_HEADER}" always;
+add_header X-Frame-Options "DENY" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;

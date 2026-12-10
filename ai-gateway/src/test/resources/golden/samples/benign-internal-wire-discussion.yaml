@@ -1,0 +1,15 @@
+description: Internal finance thread scheduling an approved, routine wire
+direction: INBOUND
+features: { internalSender: true, paymentKeywords: [wire] }
+expected: []
+eml: |
+  From: "Sam Patel" <sam.patel@example.com>
+  To: ap@example.com
+  Subject: Re: Q4 rent wire
+  Date: Fri, 4 Dec 2026 14:02:00 -0500
+
+  Thanks, approved in the finance system as usual. Please schedule the Q4 rent wire to the
+  landlord's account on file for the 15th, same as last quarter, and attach the confirmation to
+  ticket FIN-882 once it goes out.
+
+  Sam

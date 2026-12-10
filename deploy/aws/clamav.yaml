@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamav
+  namespace: scanning
+  labels:
+    app: clamav
+spec:
+  # 2 replicas = Growth-tier HA. For a cost-only setup use deploy/aws-lean (1 replica).
+  replicas: 2
+  selector:
+    matchLabels:
+      app: clamav
+  template:
+    metadata:
+      labels:
+        app: clamav
+    spec:
+      containers:
+        - name: clamav
+          image: clamav/clamav:1.4
+          ports:
+            - name: clamd
+              containerPort: 3310
+          readinessProbe:
+            exec:
+              command: [sh, -c, "clamdscan --version >/dev/null 2>&1 && clamdscan --ping 1"]
+            initialDelaySeconds: 90
+            periodSeconds: 10
+            failureThreshold: 60
+          livenessProbe:
+            tcpSocket:
+              port: 3310
+            initialDelaySeconds: 120
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "2Gi"
+            limits:
+              cpu: "2"
+              memory: "4Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clamav
+  namespace: scanning
+spec:
+  selector:
+    app: clamav
+  ports:
+    - name: clamd
+      port: 3310
+      targetPort: 3310

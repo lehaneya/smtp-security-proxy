@@ -1,0 +1,145 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: quarantine-service-secrets
+  namespace: smtp-e2e
+type: Opaque
+stringData:
+  api-key: quarantine-dev-key
+  database-password: smtp_proxy
+  aws-access-key-id: test
+  aws-secret-access-key: test
+  policy-reader-key: policy-reader-dev-key
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quarantine-service
+  namespace: smtp-e2e
+  labels:
+    app: quarantine-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: quarantine-service
+  template:
+    metadata:
+      labels:
+        app: quarantine-service
+    spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h postgres -p 5432 -U smtp_proxy; do
+                echo "waiting for postgres"; sleep 2;
+              done
+      containers:
+        - name: quarantine-service
+          image: quarantine-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 8081
+          env:
+            - name: SERVER_PORT
+              value: "8081"
+            # HTTPS with the internal CA's certificate (Phase 12, #76); renewals are picked up
+            # without a restart. INTERNAL_CA_FILE makes outgoing calls trust the same CA.
+            - name: SERVER_SSL_BUNDLE
+              value: internal
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
+              value: /etc/internal-tls/tls.crt
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
+              value: /etc/internal-tls/tls.key
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_RELOADONUPDATE
+              value: "true"
+            - name: INTERNAL_CA_FILE
+              value: /etc/internal-tls/ca.crt
+            - name: DATABASE_URL
+              value: "jdbc:postgresql://postgres:5432/quarantine?sslmode=verify-full&sslrootcert=/etc/internal-tls/ca.crt"
+            - name: DATABASE_USER
+              value: smtp_proxy
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: quarantine-service-secrets
+                  key: database-password
+            - name: QUARANTINE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: quarantine-service-secrets
+                  key: api-key
+            - name: QUARANTINE_S3_BUCKET
+              value: smtp-proxy-quarantine
+            - name: QUARANTINE_S3_REGION
+              value: us-east-1
+            - name: QUARANTINE_S3_ENDPOINT
+              value: http://s3:4566
+            - name: QUARANTINE_RELAY_HOSTNAME
+              value: quarantine-service
+            - name: QUARANTINE_RELAY_HOST
+              value: mailhog
+            - name: QUARANTINE_RELAY_PORT
+              value: "1025"
+            - name: QUARANTINE_RELAY_TLS_MODE
+              value: NONE            # MailHog has no STARTTLS
+            - name: QUARANTINE_RETENTION_DAYS
+              value: "1"
+            # Release routing: read the tenant policy's relay blocks (Phase 8d)
+            - name: QUARANTINE_POLICY_API_URL
+              value: https://management-api:8080
+            - name: QUARANTINE_POLICY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: quarantine-service-secrets
+                  key: policy-reader-key
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: quarantine-service-secrets
+                  key: aws-access-key-id
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: quarantine-service-secrets
+                  key: aws-secret-access-key
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /etc/internal-tls
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081
+              scheme: HTTPS
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+              scheme: HTTPS
+            initialDelaySeconds: 60
+            periodSeconds: 15
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: quarantine-service-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quarantine-service
+  namespace: smtp-e2e
+spec:
+  selector:
+    app: quarantine-service
+  ports:
+    - name: https
+      port: 8081
+      targetPort: 8081

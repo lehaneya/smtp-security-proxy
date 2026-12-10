@@ -1,0 +1,47 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Describe",
+      "Effect": "Allow",
+      "Action": ["elasticloadbalancing:Describe*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ClusterVpc",
+      "Effect": "Allow",
+      "Action": ["eks:DescribeCluster"],
+      "Resource": "arn:aws:eks:${AWS_REGION}:${ACCOUNT_ID}:cluster/${CLUSTER_NAME}"
+    },
+    {
+      "Sid": "CreateTenantTargetGroupsOnlyWhenTagged",
+      "Effect": "Allow",
+      "Action": ["elasticloadbalancing:CreateTargetGroup"],
+      "Resource": "arn:aws:elasticloadbalancing:${AWS_REGION}:${ACCOUNT_ID}:targetgroup/spx-*/*",
+      "Condition": {"Null": {"aws:RequestTag/smtp-proxy/customer": "false"}}
+    },
+    {
+      "Sid": "TagOnCreateOnly",
+      "Effect": "Allow",
+      "Action": ["elasticloadbalancing:AddTags"],
+      "Resource": "arn:aws:elasticloadbalancing:${AWS_REGION}:${ACCOUNT_ID}:targetgroup/spx-*/*",
+      "Condition": {"StringEquals": {"elasticloadbalancing:CreateAction": "CreateTargetGroup"}}
+    },
+    {
+      "Sid": "DeleteTenantTargetGroups",
+      "Effect": "Allow",
+      "Action": ["elasticloadbalancing:DeleteTargetGroup"],
+      "Resource": "arn:aws:elasticloadbalancing:${AWS_REGION}:${ACCOUNT_ID}:targetgroup/spx-*/*",
+      "Condition": {"Null": {"aws:ResourceTag/smtp-proxy/customer": "false"}}
+    },
+    {
+      "Sid": "SharedNlbListenersOnly",
+      "Effect": "Allow",
+      "Action": ["elasticloadbalancing:CreateListener", "elasticloadbalancing:DeleteListener"],
+      "Resource": [
+        "arn:aws:elasticloadbalancing:${AWS_REGION}:${ACCOUNT_ID}:loadbalancer/net/${SHARED_NLB_NAME}/*",
+        "arn:aws:elasticloadbalancing:${AWS_REGION}:${ACCOUNT_ID}:listener/net/${SHARED_NLB_NAME}/*"
+      ]
+    }
+  ]
+}

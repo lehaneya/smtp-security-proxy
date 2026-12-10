@@ -1,0 +1,21 @@
+{{- $oidc := .Values.config.oidc -}}
+{{- $base := printf "https://%s" .Values.hostname -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "portal.fullname" . }}-config
+  labels:
+    {{- include "portal.labels" . | nindent 4 }}
+data:
+  config.json: |
+    {{- dict
+        "apiBaseUrl" .Values.config.apiBaseUrl
+        "brandName" .Values.config.brandName
+        "oidc" (dict
+          "authority" $oidc.authority
+          "clientId" $oidc.clientId
+          "scope" $oidc.scope
+          "logoutUrl" $oidc.logoutUrl
+          "redirectUri" (printf "%s/auth/callback" $base)
+          "postLogoutRedirectUri" (printf "%s/" $base))
+        | toPrettyJson | nindent 4 }}

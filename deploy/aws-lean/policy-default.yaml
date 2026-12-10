@@ -1,0 +1,39 @@
+# Default policy for the lean deployment's tenant. Override with POLICY_FILE in
+# lean.env, or manage policies through management-api once the tenant is live.
+customerId: ${CUSTOMER_ID}
+version: 1
+scanning:
+  clamav:
+    enabled: true
+    timeout: PT10S
+  presidio:
+    enabled: true
+    entities: [CREDIT_CARD, US_SSN]
+    confidenceThreshold: 0.6
+    timeout: PT10S
+  opennlp:
+    enabled: false
+    timeout: PT5S
+  tika:
+    enabled: true
+    maxAttachmentBytes: 10485760
+    blockedMimeTypes: []
+rules:
+  - name: block-malware
+    condition: MALWARE_FOUND
+    action: REJECT
+    rejectCode: 550
+    rejectMessage: "Malware detected"
+    webhookAlert: false
+  - name: quarantine-pii
+    condition: PII_DETECTED
+    entities: [CREDIT_CARD, US_SSN]
+    action: QUARANTINE
+    webhookAlert: false
+relay:
+  upstreamHost: ${RELAY_HOST}
+  upstreamPort: ${RELAY_PORT}
+  useTls: true
+  requireStartTls: false
+quarantine:
+  retentionDays: 30

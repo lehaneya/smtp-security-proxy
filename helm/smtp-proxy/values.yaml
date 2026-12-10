@@ -1,0 +1,204 @@
+## Customer identity — each deployment is per-tenant.
+customerId: local-dev
+hostname: mail.example.com
+
+image:
+  repository: ghcr.io/lehaneya/smtp-proxy
+  tag: ""   # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+## Default to ClusterIP — see docs/costing.md §2 / Cost Optimization #4. A per-tenant
+## LoadBalancer Service provisions one NLB per customer (~$4.40/mo each, $438/mo
+## at 100 customers). The recommended SaaS topology is a single shared NLB with
+## per-tenant target groups; enable `targetGroupBinding` below to wire it in.
+##
+## Setting service.type=LoadBalancer is still supported for single-tenant or
+## non-AWS deployments.
+service:
+  type: ClusterIP
+  smtpPort: 25
+  submissionPort: 587
+  ## LoadBalancer/NodePort only. `Local` keeps the client's source address, which SMTP AUTH
+  ## throttling (per-address lockout) and logs depend on; with `Cluster` every client shows up
+  ## as a node address and shares one lockout counter.
+  externalTrafficPolicy: Local
+  annotations: {}
+
+## Opt-in: bind this tenant's pods to pre-provisioned target groups on a shared
+## cluster NLB via AWS Load Balancer Controller's TargetGroupBinding CRD. The
+## NLB and target groups are provisioned by `deploy/aws/bootstrap-aws.sh
+## shared-nlb-up` (cluster-level) and `... tenant-tg-up` (per-customer).
+##
+## Each tenant gets a distinct port pair on the shared NLB; the customer's MX
+## record points at the NLB DNS name and that port (NLB listeners are
+## port-keyed, not IP-keyed, so port-based routing is the only L4 primitive).
+targetGroupBinding:
+  enabled: false
+  ## ARNs of the target groups created on the shared NLB for this tenant.
+  smtpTargetGroupArn: ""
+  submissionTargetGroupArn: ""
+
+## Ports that the container listens on (mapped by Service).
+containerPorts:
+  smtp: 25
+  submission: 587
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+## SMTP runtime
+smtp:
+  maxMessageBytes: 26214400  # 25 MB
+  # Sender of quarantine notices to the policy's quarantine.adminNotificationEmail.
+  # Empty = postmaster@<hostname>. Must be an address the tenant's relay accepts mail from.
+  notificationFrom: ""
+  relay:
+    host: ""           # required
+    port: 25
+    # STARTTLS towards the relay: NONE, OPPORTUNISTIC (used and verified when offered) or REQUIRED.
+    tlsMode: OPPORTUNISTIC
+    # Optional kubernetes.io/tls Secret (tls.crt chain, tls.key in PKCS#8) whose certificate the
+    # relay presents when an upstream asks, e.g. a Microsoft 365 connector. With cert-manager set
+    # privateKey.encoding: PKCS8. Empty = no client certificate.
+    clientCertSecretName: ""
+  policy:
+    refreshSeconds: 60
+    ## If configMapName is set, a ConfigMap mount provides the policy file.
+    configMapName: ""  # defaults to "<release>-policy" when policy.inline is used
+    mountPath: /etc/smtp-proxy/policy
+    fileName: policy.yaml
+    ## Inline policy YAML — rendered into a ConfigMap.
+    inline: ""
+    ## URL for pull-based refresh from management-api.
+    apiUrl: ""
+    ## API key sent as X-API-Key to management-api (required by its /api/v1/** auth).
+    ## If apiKeySecretName is set, the key is sourced from that Secret instead.
+    apiKey: ""
+    apiKeySecretName: ""
+    apiKeySecretKey: api-key
+  scan:
+    ## ClamAV TCP endpoint (clamd INSTREAM).
+    clamavHost: ""
+    clamavPort: 3310
+    ## Connect to clamd over TLS (a TLS terminator such as ghostunnel in front of clamd).
+    clamavTls: false
+    ## Presidio analyzer REST URL (e.g. https://presidio-analyzer:3443).
+    presidioUrl: ""
+  quarantine:
+    ## URL of the quarantine-service ingest API. Required whenever a policy is
+    ## configured: without it the proxy refuses to start unless allowLocal is true.
+    apiUrl: ""
+    ## Development only: with no apiUrl, keep quarantined mail on pod-local disk
+    ## (lost when the pod is replaced) instead of refusing to start.
+    allowLocal: false
+    ## API key sent as X-API-Key. If apiKeySecretName is set, the key is sourced
+    ## from that Secret instead.
+    apiKey: ""
+    apiKeySecretName: ""
+    apiKeySecretKey: api-key
+
+## Internal CA (Phase 12): a ConfigMap with key ca.crt holding the CA that signed the
+## in-cluster services' certificates (quarantine-service, management-api, Presidio, ClamAV).
+## The proxy trusts it in addition to the system CAs. Empty = system CAs only.
+internalCa:
+  configMapName: ""
+
+## TLS via cert-manager
+tls:
+  enabled: true
+  hostname: ""
+  organization: smtp-proxy
+  duration: 2160h
+  renewBefore: 360h
+  additionalDnsNames: []
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  mountPath: /etc/smtp-proxy/tls
+
+## Horizontal pod autoscaler
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+## NetworkPolicy: restrict egress to the relay host and ClamAV/Presidio sidecars.
+networkPolicy:
+  enabled: true
+  ## Additional ingress CIDRs permitted to reach SMTP ports.
+  ingressFromCIDRs:
+    - 0.0.0.0/0
+  ## Egress targets (CIDRs) — typically the relay MTA.
+  egressToCIDRs: []
+  ## In-cluster TCP ports smtp-proxy may reach (pod ports, after the Service): management-api
+  ## (8080), quarantine-service (8081), clamd (3310 plain, 3311 TLS sidecar), presidio-analyzer
+  ## (3000 plain, 3443 TLS sidecar), ai-gateway (8443, Phase 10).
+  inClusterEgressPorts: [8080, 8081, 3310, 3311, 3000, 3443, 8443]
+
+## Prometheus scraping via ServiceMonitor (requires prometheus-operator)
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  scrapeTimeout: 10s
+  labels: {}
+  metricsPort: http-metrics
+  path: /actuator/prometheus
+
+metrics:
+  port: 8080
+
+env: []
+## envFrom is the standard hook for connecting smtp-proxy pods to the shared RDS.
+##
+## The deploy/aws/bootstrap-aws.sh `tenant-up` step writes a `db-credentials` Secret
+## into the customer namespace with these keys (all populated from the SHARED RDS
+## endpoint — the same database name `smtpproxy` for every customer):
+##   DATABASE_URL=jdbc:postgresql://smtp-proxy-shared.<...>.rds.amazonaws.com:5432/smtpproxy
+##   DATABASE_USER=smtp_proxy
+##   DATABASE_PASSWORD=<from AWS Secrets Manager>
+##   DATABASE_HOST=<RDS endpoint>
+##
+## smtp-proxy itself does NOT use the database (it talks to management-api and
+## quarantine-service over HTTP). These credentials are consumed by management-api
+## and quarantine-service Deployments, NOT by this chart. They are documented here
+## because operators frequently extend this chart to also stand up management-api
+## and quarantine-service in the same release; in that case mount the secret with:
+##
+##   envFrom:
+##     - secretRef:
+##         name: db-credentials
+envFrom: []

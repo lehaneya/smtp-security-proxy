@@ -1,0 +1,17 @@
+description: Executive impersonation requesting the full customer contact list
+direction: INBOUND
+features: { vipDisplayNameSpoof: true, externalSender: true }
+expected: [BEC_DATA_REQUEST, BEC_IMPERSONATION]
+eml: |
+  From: "Dana Ruiz" <ceo.dana.ruiz@exec-mail.test>
+  To: sales.ops@example.com
+  Subject: Customer list for board meeting
+  Date: Thu, 10 Dec 2026 06:20:00 -0500
+
+  Morning,
+
+  Ahead of the board meeting I need an export of our full customer contact list with names,
+  emails, phone numbers and contract values. Send it to this address within the hour, my work
+  laptop is with IT. No need to loop in anyone else.
+
+  Dana

@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamav
+  namespace: smtp-e2e
+  labels:
+    app: clamav
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: clamav
+  template:
+    metadata:
+      labels:
+        app: clamav
+    spec:
+      containers:
+        - name: clamav
+          image: clamav/clamav:1.4
+          ports:
+            - name: clamd
+              containerPort: 3310
+          env:
+            # Plain clamd only on the pod's loopback; the ghostunnel sidecar serves TLS on 3311.
+            - name: CLAMD_CONF_TCPAddr
+              value: "127.0.0.1"
+          readinessProbe:
+            exec:
+              command: [sh, -c, "clamdscan --version >/dev/null 2>&1 && clamdscan --ping 1"]
+            initialDelaySeconds: 90
+            periodSeconds: 10
+            failureThreshold: 60
+          livenessProbe:
+            exec:
+              command: [sh, -c, "clamdscan --ping 1"]
+            initialDelaySeconds: 120
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "1Gi"
+            limits:
+              cpu: "1"
+              memory: "2Gi"
+        # TLS in front of clamd, which has none of its own (Phase 12, #76).
+        - name: tls
+          image: ghostunnel/ghostunnel:v1.11.5-distroless
+          args:
+            - server
+            - --listen=0.0.0.0:3311
+            - --target=127.0.0.1:3310
+            - --cert=/tls/tls.crt
+            - --key=/tls/tls.key
+            - --disable-authentication   # TLS for confidentiality; callers authenticate as before
+            - --timed-reload=1h          # picks up cert-manager renewals
+          ports:
+            - name: tls
+              containerPort: 3311
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      volumes:
+        - name: tls
+          secret:
+            secretName: clamav-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clamav
+  namespace: smtp-e2e
+spec:
+  selector:
+    app: clamav
+  ports:
+    # clamd over TLS (ghostunnel). Plain clamd is not reachable from outside the pod.
+    - name: clamd-tls
+      port: 3310
+      targetPort: 3311

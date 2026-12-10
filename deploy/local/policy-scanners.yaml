@@ -1,0 +1,35 @@
+# Dev policy with ClamAV + Presidio. Start them with: ./deploy/local/run.sh up --scanners
+customerId: dev
+version: 1
+updatedAt: "2026-01-01T00:00:00Z"
+scanning:
+  clamav:
+    enabled: true
+    timeout: PT10S
+  presidio:
+    enabled: true
+    entities: [CREDIT_CARD, US_SSN, EMAIL_ADDRESS]
+    confidenceThreshold: 0.5
+    timeout: PT10S
+  opennlp:  { enabled: false }
+  tika:
+    enabled: true
+    maxAttachmentBytes: 10485760
+rules:
+  - name: block-malware
+    condition: MALWARE_FOUND
+    action: REJECT
+    rejectCode: 550
+    rejectMessage: "Malware detected"
+  - name: quarantine-pii
+    condition: PII_DETECTED
+    entities: [CREDIT_CARD, US_SSN]
+    action: QUARANTINE
+relay:
+  upstreamHost: localhost
+  upstreamPort: 2526
+  useTls: false
+  requireStartTls: false
+quarantine:
+  retentionDays: 1
+  adminNotificationEmail: admin@example.com

@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: presidio-analyzer
+  namespace: scanning
+  labels:
+    app: presidio-analyzer
+spec:
+  # 2 replicas = Growth-tier HA. For a cost-only setup use deploy/aws-lean (1 replica).
+  replicas: 2
+  selector:
+    matchLabels:
+      app: presidio-analyzer
+  template:
+    metadata:
+      labels:
+        app: presidio-analyzer
+    spec:
+      containers:
+        - name: presidio-analyzer
+          image: mcr.microsoft.com/presidio-analyzer:2.2.362
+          ports:
+            - name: http
+              containerPort: 3000
+          # A cold start can hang with the gunicorn worker blocked before it loads the model (seen
+          # on a fresh kind cluster). The startup probe restarts a container that isn't serving
+          # /health within 5 minutes; the liveness probe restarts one that stops answering later.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2"
+              memory: "2Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: presidio-analyzer
+  namespace: scanning
+spec:
+  selector:
+    app: presidio-analyzer
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000

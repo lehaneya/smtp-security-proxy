@@ -1,0 +1,11 @@
+{
+  "apiBaseUrl": "",
+  "brandName": "AL Security",
+  "oidc": {
+    "authority": "",
+    "clientId": "",
+    "redirectUri": "",
+    "postLogoutRedirectUri": "",
+    "scope": "openid email profile"
+  }
+}

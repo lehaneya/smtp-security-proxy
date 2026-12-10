@@ -1,0 +1,46 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: ${CLUSTER_NAME}
+  region: ${AWS_REGION}
+  # 1.29 is past standard support: extended support adds $0.50/hr (~$365/mo).
+  # Keep this on a standard-support version (check `aws eks describe-cluster-versions`).
+  version: "1.35"
+  tags:
+    project: smtp-mail-proxy
+    customer: ${CUSTOMER_ID}
+
+iam:
+  withOIDC: true
+
+vpc:
+  nat:
+    gateway: Single
+
+managedNodeGroups:
+  - name: workers
+    instanceType: t3.medium
+    desiredCapacity: 2
+    minSize: 2
+    # maxSize sized for the Scale tier (~100 customers, ~49 nodes at t3.medium).
+    # The earlier value of 5 caused the autoscaler to starve under any meaningful
+    # tenant load. Steady-state cost is unchanged since desiredCapacity stays at 2;
+    # this only raises the autoscaling ceiling.
+    maxSize: 50
+    volumeSize: 50
+    privateNetworking: true
+    labels:
+      workload: smtp-proxy
+    tags:
+      project: smtp-mail-proxy
+
+addons:
+  - name: vpc-cni
+  - name: coredns
+  - name: kube-proxy
+  - name: aws-ebs-csi-driver
+
+cloudWatch:
+  clusterLogging:
+    enableTypes: ["audit", "authenticator"]

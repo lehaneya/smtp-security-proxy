@@ -1,0 +1,115 @@
+# Automated tenant provisioning on EKS (Phase 9b). Rendered and applied by
+# `bootstrap-aws.sh provisioner-up`; management-api must run in ${PLATFORM_NAMESPACE} with
+# serviceAccountName: management-api (see docs/reference/management-api.md "Automated provisioning").
+#
+# The provisioner creates a namespace per tenant, so its rights are cluster-wide. It is the
+# most privileged identity in the cluster after the admins: it lives only in short-lived Jobs,
+# never in the long-running API pod, whose own rights stop at creating and reading Jobs.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: management-api
+  namespace: ${PLATFORM_NAMESPACE}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: management-api-provisioning
+  namespace: ${PLATFORM_NAMESPACE}
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: management-api-provisioning
+  namespace: ${PLATFORM_NAMESPACE}
+subjects:
+  - kind: ServiceAccount
+    name: management-api
+    namespace: ${PLATFORM_NAMESPACE}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: management-api-provisioning
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tenant-provisioner
+  namespace: ${PLATFORM_NAMESPACE}
+  annotations:
+    # IRSA: elasticloadbalancing on spx-* target groups and the shared NLB only.
+    eks.amazonaws.com/role-arn: ${PROVISIONER_ROLE_ARN}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tenant-provisioner
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "create", "patch", "update", "delete"]
+  - apiGroups: [""]
+    resources: ["secrets", "configmaps", "services"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods", "events", "serviceaccounts"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["cert-manager.io"]
+    resources: ["certificates"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["elbv2.k8s.aws"]
+    resources: ["targetgroupbindings"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["monitoring.coreos.com"]
+    resources: ["servicemonitors"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: tenant-provisioner
+subjects:
+  - kind: ServiceAccount
+    name: tenant-provisioner
+    namespace: ${PLATFORM_NAMESPACE}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: tenant-provisioner
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tenant-provisioner-config
+  namespace: ${PLATFORM_NAMESPACE}
+data:
+  IMAGE_REGISTRY: "${IMAGE_REGISTRY}"
+  IMAGE_TAG: "${IMAGE_TAG}"
+  TLS_ENABLED: "true"
+  TLS_ISSUER: "letsencrypt-prod"
+  AWS_REGION: "${AWS_REGION}"
+  CLUSTER_NAME: "${CLUSTER_NAME}"
+  SHARED_NLB_NAME: "${SHARED_NLB_NAME}"
+  PLATFORM_NAMESPACE: "${PLATFORM_NAMESPACE}"
+  SCAN_NAMESPACE: "${SCAN_NAMESPACE}"
+  QUARANTINE_KEY_SECRET: "${QUARANTINE_API_KEY_SECRET}"
+  QUARANTINE_KEY_SECRET_KEY: "api-key"
+  TENANT_NAMESPACE_PREFIX: "smtp-"
+  # Tenant namespaces differ from the API's, so the proxy needs the full service name.
+  POLICY_API_BASE: "http://management-api.${PLATFORM_NAMESPACE}.svc.cluster.local:${MANAGEMENT_API_PORT}"

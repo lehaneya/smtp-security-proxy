@@ -1,0 +1,41 @@
+# Creates tenant_${CUSTOMER_ID} schemas in management-api and (via its admin
+# client) quarantine-service. Rendered by host/deploy.sh. Re-running is safe:
+# 409 (already exists) is treated as success.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tenant-provision-${CUSTOMER_SLUG}
+  namespace: ${NAMESPACE}
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: curl
+          image: curlimages/curl:8.10.1
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              code=$(curl -sS -o /tmp/body -w '%{http_code}' -X POST \
+                --cacert /etc/internal-ca/ca.crt \
+                -H "X-API-Key: $API_KEY" \
+                "https://management-api:8080/admin/v1/tenants/${CUSTOMER_ID}")
+              cat /tmp/body; echo
+              echo "HTTP $code"
+              case "$code" in 200|201|204|409) exit 0 ;; *) exit 1 ;; esac
+          env:
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lean-secrets
+                  key: management-api-key
+          volumeMounts:
+            - name: internal-ca
+              mountPath: /etc/internal-ca
+              readOnly: true
+      volumes:
+        - name: internal-ca
+          configMap:
+            name: internal-ca-bundle

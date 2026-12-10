@@ -1,0 +1,73 @@
+# S3-compatible store for quarantined messages: LocalStack's S3 (MinIO's public images are gone
+# from Docker Hub and quay.io). The bucket is created by the init hook; the readiness probe passes
+# only once it exists, so "Available" means quarantine-service can store messages.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: s3-init
+  namespace: smtp-e2e
+data:
+  create-bucket.sh: |
+    #!/bin/sh
+    awslocal s3 mb s3://smtp-proxy-quarantine || true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: s3
+  namespace: smtp-e2e
+  labels:
+    app: s3
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: s3
+  template:
+    metadata:
+      labels:
+        app: s3
+    spec:
+      containers:
+        - name: s3
+          image: localstack/localstack:3.4
+          env:
+            - name: SERVICES
+              value: s3
+          ports:
+            - name: s3
+              containerPort: 4566
+          volumeMounts:
+            - name: init
+              mountPath: /etc/localstack/init/ready.d
+          readinessProbe:          # 200 once the bucket exists, 404 before
+            httpGet:
+              path: /smtp-proxy-quarantine
+              port: 4566
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              memory: "1Gi"
+      volumes:
+        - name: init
+          configMap:
+            name: s3-init
+            defaultMode: 0755
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: s3
+  namespace: smtp-e2e
+spec:
+  selector:
+    app: s3
+  ports:
+    - name: s3
+      port: 4566
+      targetPort: 4566

@@ -1,0 +1,145 @@
+# Internal CA for in-cluster TLS (Phase 12, PQC-0e, #76). cert-manager issues every
+# platform service a certificate from it:
+#   postgres, management-api, quarantine-service, ai-gateway  (served by the service itself)
+#   clamav, presidio-analyzer                     (served by a ghostunnel sidecar: clamd and
+#                                                  the Presidio image have no TLS of their own)
+# The CA's public certificate is copied into the ConfigMap/Secret "internal-ca-bundle" by the
+# deploy script; clients load it via INTERNAL_CA_FILE (Java), sslrootcert (JDBC) or --cacert.
+# The CA private key stays in the Secret "internal-ca", which no workload mounts.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: internal-selfsigned
+  namespace: ${NAMESPACE}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: internal-ca
+  namespace: ${NAMESPACE}
+spec:
+  isCA: true
+  commonName: smtp-proxy internal CA
+  secretName: internal-ca
+  duration: 87600h      # 10 years; leaf certificates below are short-lived
+  privateKey: { algorithm: ECDSA, size: 256 }
+  issuerRef: { name: internal-selfsigned, kind: Issuer }
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: internal-ca
+  namespace: ${NAMESPACE}
+spec:
+  ca:
+    secretName: internal-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-tls
+  namespace: ${NAMESPACE}
+spec:
+  secretName: postgres-tls
+  issuerRef: { name: internal-ca, kind: Issuer }
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  duration: 2160h
+  renewBefore: 720h
+  usages: [server auth, digital signature]
+  dnsNames:
+    - postgres
+    - postgres.${NAMESPACE}
+    - postgres.${NAMESPACE}.svc
+    - postgres.${NAMESPACE}.svc.cluster.local
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: management-api-tls
+  namespace: ${NAMESPACE}
+spec:
+  secretName: management-api-tls
+  issuerRef: { name: internal-ca, kind: Issuer }
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  duration: 2160h
+  renewBefore: 720h
+  usages: [server auth, digital signature]
+  dnsNames:
+    - management-api
+    - management-api.${NAMESPACE}
+    - management-api.${NAMESPACE}.svc
+    - management-api.${NAMESPACE}.svc.cluster.local
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: quarantine-service-tls
+  namespace: ${NAMESPACE}
+spec:
+  secretName: quarantine-service-tls
+  issuerRef: { name: internal-ca, kind: Issuer }
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  duration: 2160h
+  renewBefore: 720h
+  usages: [server auth, digital signature]
+  dnsNames:
+    - quarantine-service
+    - quarantine-service.${NAMESPACE}
+    - quarantine-service.${NAMESPACE}.svc
+    - quarantine-service.${NAMESPACE}.svc.cluster.local
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ai-gateway-tls
+  namespace: ${NAMESPACE}
+spec:
+  secretName: ai-gateway-tls
+  issuerRef: { name: internal-ca, kind: Issuer }
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  duration: 2160h
+  renewBefore: 720h
+  usages: [server auth, digital signature]
+  dnsNames:
+    - ai-gateway
+    - ai-gateway.${NAMESPACE}
+    - ai-gateway.${NAMESPACE}.svc
+    - ai-gateway.${NAMESPACE}.svc.cluster.local
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: clamav-tls
+  namespace: ${NAMESPACE}
+spec:
+  secretName: clamav-tls
+  issuerRef: { name: internal-ca, kind: Issuer }
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  duration: 2160h
+  renewBefore: 720h
+  usages: [server auth, digital signature]
+  dnsNames:
+    - clamav
+    - clamav.${NAMESPACE}
+    - clamav.${NAMESPACE}.svc
+    - clamav.${NAMESPACE}.svc.cluster.local
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: presidio-analyzer-tls
+  namespace: ${NAMESPACE}
+spec:
+  secretName: presidio-analyzer-tls
+  issuerRef: { name: internal-ca, kind: Issuer }
+  privateKey: { algorithm: ECDSA, size: 256, rotationPolicy: Always }
+  duration: 2160h
+  renewBefore: 720h
+  usages: [server auth, digital signature]
+  dnsNames:
+    - presidio-analyzer
+    - presidio-analyzer.${NAMESPACE}
+    - presidio-analyzer.${NAMESPACE}.svc
+    - presidio-analyzer.${NAMESPACE}.svc.cluster.local

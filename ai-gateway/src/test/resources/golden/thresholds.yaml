@@ -1,0 +1,10 @@
+# Minimums a provider/model must meet on the golden set. A finding counts at confidence >= minConfidence
+# (the level of the default TAG rules; QUARANTINE rules use 0.8).
+minConfidence: 0.5
+categories:
+  BEC_PAYMENT_FRAUD:    { precision: 0.9, recall: 0.8 }
+  BEC_IMPERSONATION:    { precision: 0.8, recall: 0.8 }
+  BEC_DATA_REQUEST:     { precision: 0.9, recall: 0.8 }
+  BEC_ACCOUNT_TAKEOVER: { precision: 0.9, recall: 0.8 }
+# Benign controls (expected: []) that may get any finding at all.
+maxFalsePositiveControls: 0

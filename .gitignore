@@ -1,0 +1,33 @@
+# Maven build output
+target/
+dependency-reduced-pom.xml
+
+# Local E2E report output
+reports/e2e-kind-*/
+reports/e2e-all-*.log
+
+# IDE
+.idea/
+*.iml
+.eclipse/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Leaked jar contents at repo root (from testcontainers/docker-java extraction)
+/META-INF/
+/com/
+/org/
+
+# Local Claude settings
+.claude/settings.local.json
+
+# Lean AWS deployment local settings (may contain emails/hostnames)
+deploy/aws-lean/lean.env
+
+# kind: internal CA certificate written by deploy/kind/bootstrap.sh
+deploy/kind/.internal-ca.crt

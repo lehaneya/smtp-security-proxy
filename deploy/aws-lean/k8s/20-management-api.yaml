@@ -1,0 +1,173 @@
+# Not exposed outside the cluster (no public port). From `lean-up.sh shell`:
+#   sudo -i; kubectl -n ${NAMESPACE} port-forward svc/management-api 8080:8080
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: management-api
+  namespace: ${NAMESPACE}
+  labels:
+    app: management-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: management-api
+  template:
+    metadata:
+      labels:
+        app: management-api
+    spec:
+      # Starts tenant-provisioner Jobs (15-tenant-provisioner.yaml).
+      serviceAccountName: management-api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:16-alpine
+          securityContext:
+            runAsUser: 70
+          command:
+            - sh
+            - -c
+            - until pg_isready -h postgres -p 5432 -U smtp_proxy; do echo "waiting for postgres"; sleep 2; done
+      containers:
+        - name: management-api
+          image: ${IMAGE_REGISTRY}/management-api:${IMAGE_TAG}
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: https
+              containerPort: 8080
+          env:
+            - name: JAVA_OPTS
+              value: "-XX:MaxRAMPercentage=70 -XX:+UseSerialGC"
+            - name: SERVER_PORT
+              value: "8080"
+            # HTTPS with the internal CA's certificate (Phase 12, #76); renewals are picked up
+            # without a restart. INTERNAL_CA_FILE makes outgoing calls trust the same CA.
+            - name: SERVER_SSL_BUNDLE
+              value: internal
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
+              value: /etc/internal-tls/tls.crt
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
+              value: /etc/internal-tls/tls.key
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_RELOADONUPDATE
+              value: "true"
+            - name: INTERNAL_CA_FILE
+              value: /etc/internal-tls/ca.crt
+            - name: DATABASE_URL
+              value: "jdbc:postgresql://postgres:5432/management_api?sslmode=verify-full&sslrootcert=/etc/internal-tls/ca.crt"
+            - name: DATABASE_USER
+              value: smtp_proxy
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: lean-secrets
+                  key: db-password
+            - name: MANAGEMENT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lean-secrets
+                  key: management-api-key
+            - name: MANAGEMENT_POLICY_READER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lean-secrets
+                  key: policy-reader-key
+            - name: MANAGEMENT_PROVISIONER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lean-secrets
+                  key: provisioner-key
+            # Automated provisioning (Phase 9b). 25/587 belong to the primary tenant that
+            # host/deploy.sh installs from lean.env; API-provisioned tenants use other ports.
+            - name: PROVISIONING_ENABLED
+              value: "true"
+            - name: PROVISIONING_TARGET
+              value: LEAN
+            - name: PROVISIONING_IMAGE
+              value: ${IMAGE_REGISTRY}/tenant-provisioner:${IMAGE_TAG}
+            - name: PROVISIONING_KEY_SECRET
+              value: lean-secrets
+            - name: PROVISIONING_KEY_SECRET_KEY
+              value: provisioner-key
+            - name: PROVISIONING_RESERVED_PORTS
+              value: "25,587"
+            - name: PROVISIONING_MANAGEMENT_API_URL
+              value: https://management-api:8080
+            # Portal logins (9a/9f). Blank issuer = logins off; the portal is same-origin on
+            # lean, so no CORS origins are needed.
+            - name: PORTAL_OIDC_ISSUER_URI
+              value: "${PORTAL_OIDC_ISSUER_URI}"
+            - name: PORTAL_OIDC_AUDIENCES
+              value: "${PORTAL_OIDC_CLIENT_ID}"
+            - name: QUARANTINE_ADMIN_URL
+              value: https://quarantine-service:8081
+            - name: QUARANTINE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: lean-secrets
+                  key: quarantine-api-key
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /etc/internal-tls
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+              scheme: HTTPS
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+              scheme: HTTPS
+            initialDelaySeconds: 90
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 768Mi
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: management-api-tls
+---
+# The portal's Ingress (Traefik) forwards /api and /admin here over HTTPS and verifies the
+# certificate against the internal CA (Phase 12, #76).
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: management-api
+  namespace: ${NAMESPACE}
+spec:
+  serverName: management-api
+  rootCAsSecrets:
+    - internal-ca-bundle
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: management-api
+  namespace: ${NAMESPACE}
+  annotations:
+    traefik.ingress.kubernetes.io/service.serversscheme: https
+    traefik.ingress.kubernetes.io/service.serverstransport: ${NAMESPACE}-management-api@kubernetescrd
+spec:
+  selector:
+    app: management-api
+  ports:
+    - name: https
+      port: 8080
+      targetPort: 8080

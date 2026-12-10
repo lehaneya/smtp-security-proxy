@@ -1,0 +1,59 @@
+# Seed policy for the local "dev" tenant (./dev-setup/dev.sh policy puts it back).
+# Rules are checked top to bottom and the first match wins, so each sample message in
+# README.md ends up somewhere different.
+customerId: dev
+scanning:
+  clamav:
+    enabled: true
+    timeout: PT10S
+  presidio:
+    enabled: true
+    entities: [CREDIT_CARD, US_SSN]
+    confidenceThreshold: 0.5
+    timeout: PT10S
+  opennlp:
+    enabled: false
+  tika:
+    enabled: true
+    maxAttachmentBytes: 10485760
+    blockedMimeTypes: []   # [] = Tika's built-in list (executables, scripts, ...)
+rules:
+  - name: block-malware          # EICAR test file → 550, either direction
+    condition: MALWARE_FOUND
+    action: REJECT
+    rejectCode: 550
+    rejectMessage: "Malware detected"
+  - name: block-executables      # .exe attachment → 550, either direction
+    condition: BLOCKED_MIME_TYPE
+    action: REJECT
+    rejectCode: 550
+    rejectMessage: "Attachment type not allowed"
+  - name: hold-outbound-pii      # card number or SSN leaving the company → quarantine
+    direction: OUTBOUND
+    condition: PII_DETECTED
+    entities: [CREDIT_CARD, US_SSN]
+    action: QUARANTINE
+  - name: hold-inbound-ssn       # SSN arriving → quarantine
+    direction: INBOUND
+    condition: PII_DETECTED
+    entities: [US_SSN]
+    action: QUARANTINE
+  - name: tag-inbound-card       # card number arriving → delivered with a header
+    direction: INBOUND
+    condition: PII_DETECTED
+    entities: [CREDIT_CARD]
+    action: TAG_AND_FORWARD
+    headerTag: "X-DLP-Alert: credit-card"
+relay:                           # inbound mail → Mailpit "mail-inbound" (UI :8026)
+  upstreamHost: mail-inbound
+  upstreamPort: 1025
+  useTls: false
+  requireStartTls: false
+outboundRelay:                   # outbound mail → Mailpit "mail-outbound" (UI :8027)
+  upstreamHost: mail-outbound
+  upstreamPort: 1025
+  useTls: false
+  requireStartTls: false
+quarantine:
+  retentionDays: 7
+  adminNotificationEmail: admin@dev.test

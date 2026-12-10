@@ -1,0 +1,57 @@
+# AL Security portal. One host serves the SPA at / and management-api at /api and /admin, so the
+# browser makes no cross-origin calls (no CORS). Used by the lean k3s deploy
+# (deploy/aws-lean/host/deploy.sh); the S3 + CloudFront target is bootstrap-aws.sh portal-up.
+
+image:
+  repository: ghcr.io/example/portal
+  tag: latest
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+replicaCount: 1
+
+# Public hostname, e.g. portal.example.com (A record to the host's Elastic IP).
+hostname: ""
+
+# Runtime settings: rendered into config.json (see portal/src/config.ts).
+config:
+  brandName: AL Security
+  # "" = same origin (this chart routes /api to management-api).
+  apiBaseUrl: ""
+  oidc:
+    # e.g. https://cognito-idp.us-east-1.amazonaws.com/us-east-1_AbCdEf
+    authority: ""
+    clientId: ""
+    scope: "openid email profile"
+    # Cognito's hosted-UI logout endpoint, e.g. https://<domain>.auth.<region>.amazoncognito.com/logout
+    logoutUrl: ""
+
+# Extra origins for the CSP's connect-src / frame-src: the IdP's issuer and hosted-UI (token
+# endpoint) origins. Space-separated. Derived from oidc.authority and oidc.logoutUrl when empty.
+cspConnectSrc: ""
+
+# Where /api and /admin go. Same namespace as this release.
+managementApi:
+  service: management-api
+  port: 8080
+  # Strip X-API-Key from public requests: keys are for in-cluster callers (proxies, scripts
+  # through port-forward), never browsers. Needs Traefik's CRDs (k3s ships them).
+  stripApiKeyHeader: true
+
+ingress:
+  enabled: true
+  className: traefik
+  # Traefik router annotations (k3s). Plain HTTP only redirects to HTTPS.
+  traefik: true
+  tls:
+    enabled: true
+    # cert-manager ClusterIssuer; the lean deploy creates letsencrypt-lean.
+    clusterIssuer: letsencrypt-lean
+    secretName: ""
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    memory: 64Mi

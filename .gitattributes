@@ -1,0 +1,2 @@
+# Fuzz inputs are exact bytes (CRLF, NUL, 8-bit): never convert line endings.
+**/*FuzzTestInputs/** binary

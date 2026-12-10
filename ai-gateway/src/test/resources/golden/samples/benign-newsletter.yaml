@@ -1,0 +1,18 @@
+description: Ordinary industry newsletter with links, no request
+direction: INBOUND
+features: { externalSender: true, bulkMail: true }
+expected: []
+eml: |
+  From: "Supply Chain Weekly" <news@supplychain-weekly.test>
+  To: jordan.lee@example.com
+  Subject: This week: freight rates ease, warehouse automation trends
+  Date: Sat, 5 Dec 2026 06:00:00 +0000
+
+  In this issue:
+
+  - Freight rates ease for the third straight week as port congestion clears.
+  - Five warehouse automation trends to watch in 2027.
+  - Interview: how a mid-size distributor cut stockouts by 30%.
+
+  Read the full issue on our website. You are receiving this because you subscribed at
+  supplychain-weekly.test. Unsubscribe at any time from the link in your profile.

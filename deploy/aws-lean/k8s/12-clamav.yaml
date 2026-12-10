@@ -1,0 +1,129 @@
+# ClamAV, tuned for a single 8 GiB node:
+#  - clamav/clamav-debian is multi-arch (the clamav/clamav tag is amd64-only).
+#  - ConcurrentDatabaseReload=no: clamd normally loads a second copy of the
+#    signature DB during freshclam reloads (~2× RAM). Disabling it caps memory
+#    at ~1.3 GiB, at the cost of a ~30 s scan pause per reload. smtp-proxy
+#    retries/timeouts cover that window.
+#  - Signatures persist on a PVC so restarts don't re-download ~300 MB (and
+#    don't trip the ClamAV CDN rate limit).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: clamav-db
+  namespace: ${NAMESPACE}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clamav
+  namespace: ${NAMESPACE}
+  labels:
+    app: clamav
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: clamav
+  template:
+    metadata:
+      labels:
+        app: clamav
+    spec:
+      containers:
+        - name: clamav
+          image: clamav/clamav-debian:1.4
+          ports:
+            - name: clamd
+              containerPort: 3310
+          env:
+            - name: CLAMD_CONF_ConcurrentDatabaseReload
+              value: "no"
+            - name: CLAMD_CONF_MaxFileSize
+              value: "25M"
+            - name: CLAMD_CONF_StreamMaxLength
+              value: "26M"
+            - name: FRESHCLAM_CHECKS
+              value: "6"
+            # Plain clamd only on the pod's loopback; the ghostunnel sidecar serves TLS on 3311.
+            - name: CLAMD_CONF_TCPAddr
+              value: "127.0.0.1"
+          volumeMounts:
+            - name: db
+              mountPath: /var/lib/clamav
+          readinessProbe:
+            exec:
+              command: [sh, -c, "clamdscan --ping 1"]
+            initialDelaySeconds: 60
+            periodSeconds: 10
+            failureThreshold: 90
+          livenessProbe:
+            exec:
+              command: [sh, -c, "clamdscan --ping 1"]
+            initialDelaySeconds: 300
+            periodSeconds: 30
+            failureThreshold: 4
+          resources:
+            requests:
+              cpu: 200m
+              memory: 1536Mi
+            limits:
+              memory: 2560Mi
+        # TLS in front of clamd, which has none of its own (Phase 12, #76).
+        - name: tls
+          image: ghostunnel/ghostunnel:v1.11.5-distroless
+          args:
+            - server
+            - --listen=0.0.0.0:3311
+            - --target=127.0.0.1:3310
+            - --cert=/tls/tls.crt
+            - --key=/tls/tls.key
+            - --disable-authentication   # TLS for confidentiality; callers authenticate as before
+            - --timed-reload=1h          # picks up cert-manager renewals
+          ports:
+            - name: tls
+              containerPort: 3311
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      volumes:
+        - name: db
+          persistentVolumeClaim:
+            claimName: clamav-db
+        - name: tls
+          secret:
+            secretName: clamav-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clamav
+  namespace: ${NAMESPACE}
+spec:
+  selector:
+    app: clamav
+  ports:
+    # clamd over TLS (ghostunnel). Plain clamd is not reachable from outside the pod.
+    - name: clamd-tls
+      port: 3310
+      targetPort: 3311

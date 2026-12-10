@@ -1,0 +1,31 @@
+{{- if .Values.tls.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "smtp-proxy.fullname" . }}-tls
+  labels:
+    {{- include "smtp-proxy.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "smtp-proxy.fullname" . }}-tls
+  duration: {{ .Values.tls.duration | default "2160h" }}    # 90 days
+  renewBefore: {{ .Values.tls.renewBefore | default "360h" }} # 15 days
+  subject:
+    organizations:
+      - {{ .Values.tls.organization | default "smtp-proxy" }}
+  privateKey:
+    algorithm: RSA
+    size: 2048
+  usages:
+    - server auth
+  dnsNames:
+    - {{ .Values.tls.hostname | default .Values.hostname }}
+    {{- range .Values.tls.additionalDnsNames }}
+    - {{ . }}
+    {{- end }}
+  issuerRef:
+    name: {{ .Values.tls.issuerRef.name }}
+    kind: {{ .Values.tls.issuerRef.kind | default "ClusterIssuer" }}
+    {{- if .Values.tls.issuerRef.group }}
+    group: {{ .Values.tls.issuerRef.group }}
+    {{- end }}
+{{- end }}

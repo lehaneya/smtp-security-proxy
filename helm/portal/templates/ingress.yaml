@@ -1,0 +1,106 @@
+{{- if .Values.ingress.enabled }}
+{{- if not .Values.hostname }}{{ fail "hostname is required when ingress.enabled" }}{{ end }}
+{{- $full := include "portal.fullname" . -}}
+{{- $mws := list -}}
+{{- if and .Values.ingress.traefik .Values.managementApi.stripApiKeyHeader -}}
+{{- $mws = append $mws (printf "%s-%s-strip-api-key@kubernetescrd" .Release.Namespace $full) -}}
+{{- end }}
+# / -> portal; /api and /admin -> management-api, on one host: the browser never goes cross-origin.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $full }}
+  labels:
+    {{- include "portal.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.ingress.tls.enabled }}
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.tls.clusterIssuer }}
+    {{- end }}
+    {{- if .Values.ingress.traefik }}
+    traefik.ingress.kubernetes.io/router.entrypoints: {{ if .Values.ingress.tls.enabled }}websecure{{ else }}web{{ end }}
+    {{- if .Values.ingress.tls.enabled }}
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    {{- end }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts: [{{ .Values.hostname | quote }}]
+      secretName: {{ .Values.ingress.tls.secretName | default (printf "%s-tls" $full) }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.hostname | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $full }}
+                port: { name: http }
+---
+# The API paths get their own Ingress so only they carry the header-stripping middleware.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $full }}-api
+  labels:
+    {{- include "portal.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.ingress.traefik }}
+    traefik.ingress.kubernetes.io/router.entrypoints: {{ if .Values.ingress.tls.enabled }}websecure{{ else }}web{{ end }}
+    {{- if .Values.ingress.tls.enabled }}
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    {{- end }}
+    {{- if $mws }}
+    traefik.ingress.kubernetes.io/router.middlewares: {{ join "," $mws }}
+    {{- end }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    - hosts: [{{ .Values.hostname | quote }}]
+      secretName: {{ .Values.ingress.tls.secretName | default (printf "%s-tls" $full) }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.hostname | quote }}
+      http:
+        paths:
+          {{- /* Trailing slash: Traefik matches Prefix as a plain string, so "/api" would also send
+                 "/apix" to the API. management-api serves nothing at bare /api or /admin. */}}
+          {{- range list "/api/" "/admin/" }}
+          - path: {{ . }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Values.managementApi.service }}
+                port: { number: {{ $.Values.managementApi.port }} }
+          {{- end }}
+{{- if and .Values.ingress.tls.enabled .Values.ingress.traefik }}
+---
+# Plain HTTP: redirect to HTTPS. (cert-manager's HTTP-01 solver adds its own, more specific route.)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $full }}-http
+  labels:
+    {{- include "portal.labels" . | nindent 4 }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: {{ printf "%s-%s-https-redirect@kubernetescrd" .Release.Namespace $full }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ .Values.hostname | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $full }}
+                port: { name: http }
+{{- end }}
+{{- end }}

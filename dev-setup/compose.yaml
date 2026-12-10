@@ -1,0 +1,242 @@
+# Full local stack for manual testing. Start it with ./dev-setup/dev.sh up, not directly:
+# the script seeds the tenant and hands the proxy its API key before the proxy starts.
+#
+# Every port is bound to 127.0.0.1. See README.md in this directory for what each one is.
+name: smtp-proxy-dev
+
+x-mailpit: &mailpit
+  image: axllent/mailpit:v1.27
+  restart: unless-stopped
+  environment:
+    MP_SMTP_AUTH_ACCEPT_ANY: "1"
+    MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    MP_MAX_MESSAGES: "1000"
+
+configs:
+  postgres-init:
+    content: |
+      CREATE DATABASE management_api;
+      CREATE DATABASE quarantine;
+
+services:
+  # ---------------------------------------------------------------- infrastructure
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: smtp_proxy
+      POSTGRES_PASSWORD: smtp_proxy
+      POSTGRES_DB: smtp_proxy
+    configs:
+      - source: postgres-init
+        target: /docker-entrypoint-initdb.d/init.sql
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:15432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U smtp_proxy -d smtp_proxy"]
+      interval: 3s
+      retries: 40
+
+  # S3 for quarantined messages. (MinIO's public images are gone from Docker Hub and quay.io.)
+  # s3mock, not LocalStack: LocalStack's free edition ignores PERSISTENCE, so a restart emptied
+  # the bucket while Postgres kept the rows, and those messages could no longer be released.
+  # The volume sits on the image's own home dir so it starts owned by the non-root user (cnb).
+  s3:
+    image: adobe/s3mock:5.2.3
+    restart: unless-stopped
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /home/cnb/s3mock
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: smtp-proxy-quarantine
+      COM_ADOBE_TESTING_S3MOCK_MAX_PAYLOAD_SIZE: 64MB
+    volumes:
+      - s3-data:/home/cnb
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9090/smtp-proxy-quarantine"]   # 200 once the bucket exists
+      interval: 3s
+      start_period: 60s
+      retries: 40
+
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    volumes:
+      - clamav-db:/var/lib/clamav   # signatures survive restarts; first start downloads them
+    healthcheck:
+      test: ["CMD-SHELL", "clamdscan --ping 1"]
+      interval: 10s
+      start_period: 600s
+      retries: 60
+
+  presidio-analyzer:
+    image: mcr.microsoft.com/presidio-analyzer:2.2.362
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5002:3000"   # handy for checking what Presidio finds in a text
+
+  # Inbound mail lands here (the customer's own mail server).
+  mail-inbound:
+    <<: *mailpit
+    ports:
+      - "127.0.0.1:8026:8025"
+
+  # Outbound mail lands here (the internet / smarthost).
+  mail-outbound:
+    <<: *mailpit
+    ports:
+      - "127.0.0.1:8027:8025"
+
+  # Stand-in OpenID provider. Its login page takes any username plus a claims JSON, which is
+  # how you choose between a customer user and an operator (see README.md).
+  mock-oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: "8080"
+      JSON_CONFIG: '{"interactiveLogin": true}'
+    ports:
+      - "127.0.0.1:18090:8080"
+
+  # ---------------------------------------------------------------- application
+  management-api:
+    image: management-api:local
+    build:
+      context: ..
+      dockerfile: management-api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      SERVER_PORT: "8080"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/management_api
+      DATABASE_USER: smtp_proxy
+      DATABASE_PASSWORD: smtp_proxy
+      MANAGEMENT_API_KEY: mgmt-api-dev-key
+      MANAGEMENT_POLICY_READER_KEY: policy-reader-dev-key
+      QUARANTINE_ADMIN_URL: http://quarantine-service:8081
+      QUARANTINE_API_KEY: quarantine-dev-key
+      # Portal sign-in. The issuer is what the browser sees; keys are fetched in-network.
+      # The mock's interactive login always issues aud "default", whatever the client id.
+      PORTAL_OIDC_ISSUER_URI: http://localhost:18090/portal
+      PORTAL_OIDC_JWK_SET_URI: http://mock-oidc:8080/portal/jwks
+      PORTAL_OIDC_AUDIENCES: default
+      PORTAL_OIDC_GROUPS_CLAIM: groups
+      PORTAL_CORS_ALLOWED_ORIGINS: http://localhost:3000
+      WEBHOOK_TEST_ALLOW_PRIVATE_ADDRESSES: "true"
+      RELAY_CHECK_ALLOW_PRIVATE_ADDRESSES: "true"
+      POLICY_SYNC_TOUCH_INTERVAL: PT30S
+      POLICY_SYNC_OFFLINE_AFTER: PT2M
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  quarantine-service:
+    image: quarantine-service:local
+    build:
+      context: ..
+      dockerfile: quarantine-service/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      s3: { condition: service_healthy }
+    environment:
+      SERVER_PORT: "8081"
+      DATABASE_URL: jdbc:postgresql://postgres:5432/quarantine
+      DATABASE_USER: smtp_proxy
+      DATABASE_PASSWORD: smtp_proxy
+      QUARANTINE_API_KEY: quarantine-dev-key
+      QUARANTINE_S3_BUCKET: smtp-proxy-quarantine
+      QUARANTINE_S3_REGION: us-east-1
+      QUARANTINE_S3_ENDPOINT: http://s3:9090
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      QUARANTINE_RETENTION_DAYS: "7"
+      # Releases follow the tenant policy's relay / outboundRelay blocks; these are fallbacks.
+      QUARANTINE_RELAY_HOSTNAME: quarantine-service
+      QUARANTINE_RELAY_HOST: mail-inbound
+      QUARANTINE_RELAY_PORT: "1025"
+      QUARANTINE_OUTBOUND_RELAY_HOST: mail-outbound
+      QUARANTINE_OUTBOUND_RELAY_PORT: "1025"
+      QUARANTINE_RELAY_TLS_MODE: NONE   # Mailpit has no STARTTLS
+      QUARANTINE_POLICY_API_URL: http://management-api:8080
+      QUARANTINE_POLICY_API_KEY: policy-reader-dev-key
+    ports:
+      - "127.0.0.1:8081:8081"
+
+  # Shared LLM inspection (Phase 10a). Provider keys come from your shell, all optional: without
+  # one, inspect calls answer 503 UNCONFIGURED. Subject and body are PII-redacted by Presidio first
+  # (10b). Prompts and replies are never logged.
+  ai-gateway:
+    image: ai-gateway:local
+    build:
+      context: ..
+      dockerfile: ai-gateway/Dockerfile
+    restart: unless-stopped
+    depends_on: [management-api, presidio-analyzer]
+    environment:
+      SERVER_PORT: "8443"
+      AI_KEY_CHECK_URL: http://management-api:8080
+      AI_PRESIDIO_URL: http://presidio-analyzer:3000   # PII redaction before any provider call
+      AI_PROVIDER: ${AI_PROVIDER:-anthropic}
+      AI_MODEL: ${AI_MODEL:-claude-sonnet-5-5}
+      AI_ANTHROPIC_API_KEY: ${AI_ANTHROPIC_API_KEY:-}
+      AI_GEMINI_API_KEY: ${AI_GEMINI_API_KEY:-}
+      AI_OPENAI_API_KEY: ${AI_OPENAI_API_KEY:-}
+    ports:
+      - "127.0.0.1:8443:8443"   # plain HTTP here; HTTPS with the internal CA on kind and lean
+
+  smtp-proxy:
+    image: smtp-proxy:local
+    build:
+      context: ..
+      dockerfile: smtp-proxy/Dockerfile
+    restart: unless-stopped
+    depends_on: [management-api, quarantine-service, clamav, presidio-analyzer, mail-inbound, mail-outbound]
+    # SMTP_POLICY_API_KEY (the tenant key) is written here by dev.sh when it seeds the tenant.
+    env_file:
+      - path: ./.state/proxy.env
+        required: false
+    environment:
+      CUSTOMER_ID: dev
+      SMTP_HOSTNAME: smtp-proxy.local
+      SMTP_PORT: "2525"
+      SMTP_SUBMISSION_PORT: "2587"
+      SMTP_TLS_ENABLED: "false"
+      SMTP_RELAY_HOST: mail-inbound
+      SMTP_RELAY_PORT: "1025"
+      SMTP_OUTBOUND_RELAY_HOST: mail-outbound
+      SMTP_OUTBOUND_RELAY_PORT: "1025"
+      SMTP_RELAY_TLS_MODE: NONE         # Mailpit has no STARTTLS
+      SMTP_POLICY_API_URL: http://management-api:8080/api/v1/policies/dev
+      SMTP_POLICY_REFRESH_SECONDS: "10"   # portal edits reach the proxy within ~10 s
+      SMTP_QUARANTINE_API_URL: http://quarantine-service:8081
+      SMTP_QUARANTINE_API_KEY: quarantine-dev-key
+      SMTP_METRICS_PORT: "8080"
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: "3310"
+      PRESIDIO_ANALYZER_URL: http://presidio-analyzer:3000
+    ports:
+      - "127.0.0.1:2525:2525"   # inbound  (MX-style, no AUTH)
+      - "127.0.0.1:2587:2587"   # outbound (submission, AUTH required)
+      - "127.0.0.1:9080:8080"   # /healthz and /actuator/prometheus
+
+  portal:
+    image: portal:local
+    build:
+      context: ..
+      dockerfile: portal/Dockerfile
+    restart: unless-stopped
+    environment:
+      CSP_CONNECT_SRC: http://localhost:8080 http://localhost:18090
+      HSTS_HEADER: max-age=0
+    volumes:
+      - ./portal-config.json:/usr/share/nginx/html/config.json:ro
+    ports:
+      - "127.0.0.1:3000:8080"
+
+volumes:
+  postgres-data:
+  s3-data:
+    name: smtp-proxy-dev_s3mock-data   # new name: the old LocalStack volume isn't reused
+  clamav-db:

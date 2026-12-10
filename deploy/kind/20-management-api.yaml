@@ -1,0 +1,130 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: management-api-secrets
+  namespace: smtp-e2e
+type: Opaque
+stringData:
+  api-key: mgmt-api-dev-key
+  database-password: smtp_proxy
+  quarantine-api-key: quarantine-dev-key
+  policy-reader-key: policy-reader-dev-key
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: management-api
+  namespace: smtp-e2e
+  labels:
+    app: management-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: management-api
+  template:
+    metadata:
+      labels:
+        app: management-api
+    spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -c
+            - |
+              until pg_isready -h postgres -p 5432 -U smtp_proxy; do
+                echo "waiting for postgres"; sleep 2;
+              done
+      containers:
+        - name: management-api
+          image: management-api:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: https
+              containerPort: 8080
+          env:
+            - name: SERVER_PORT
+              value: "8080"
+            # HTTPS with the internal CA's certificate (Phase 12, #76); renewals are picked up
+            # without a restart. INTERNAL_CA_FILE makes outgoing calls trust the same CA.
+            - name: SERVER_SSL_BUNDLE
+              value: internal
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_CERTIFICATE
+              value: /etc/internal-tls/tls.crt
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_KEYSTORE_PRIVATEKEY
+              value: /etc/internal-tls/tls.key
+            - name: SPRING_SSL_BUNDLE_PEM_INTERNAL_RELOADONUPDATE
+              value: "true"
+            - name: INTERNAL_CA_FILE
+              value: /etc/internal-tls/ca.crt
+            - name: DATABASE_URL
+              value: "jdbc:postgresql://postgres:5432/management_api?sslmode=verify-full&sslrootcert=/etc/internal-tls/ca.crt"
+            - name: DATABASE_USER
+              value: smtp_proxy
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: management-api-secrets
+                  key: database-password
+            - name: MANAGEMENT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: management-api-secrets
+                  key: api-key
+            - name: MANAGEMENT_POLICY_READER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: management-api-secrets
+                  key: policy-reader-key
+            # Portal logins against the mock OpenID provider (16-mock-oidc.yaml). The issuer is
+            # what the browser sees through its port-forward; keys are fetched in-cluster.
+            - name: PORTAL_OIDC_ISSUER_URI
+              value: http://localhost:18090/default
+            - name: PORTAL_OIDC_JWK_SET_URI
+              value: http://mock-oidc:8080/default/jwks
+            - name: PORTAL_OIDC_AUDIENCES
+              value: portal-e2e
+            - name: QUARANTINE_ADMIN_URL
+              value: https://quarantine-service:8081
+            - name: QUARANTINE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: management-api-secrets
+                  key: quarantine-api-key
+          volumeMounts:
+            - name: internal-tls
+              mountPath: /etc/internal-tls
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+              scheme: HTTPS
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+              scheme: HTTPS
+            initialDelaySeconds: 60
+            periodSeconds: 15
+      volumes:
+        - name: internal-tls
+          secret:
+            secretName: management-api-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: management-api
+  namespace: smtp-e2e
+spec:
+  selector:
+    app: management-api
+  ports:
+    - name: https
+      port: 8080
+      targetPort: 8080

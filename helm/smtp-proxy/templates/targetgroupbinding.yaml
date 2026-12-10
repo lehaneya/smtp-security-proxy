@@ -1,0 +1,33 @@
+{{- if .Values.targetGroupBinding.enabled }}
+{{- if not .Values.targetGroupBinding.smtpTargetGroupArn }}
+{{- fail "targetGroupBinding.smtpTargetGroupArn is required when targetGroupBinding.enabled=true" }}
+{{- end }}
+{{- if not .Values.targetGroupBinding.submissionTargetGroupArn }}
+{{- fail "targetGroupBinding.submissionTargetGroupArn is required when targetGroupBinding.enabled=true" }}
+{{- end }}
+apiVersion: elbv2.k8s.aws/v1beta1
+kind: TargetGroupBinding
+metadata:
+  name: {{ include "smtp-proxy.fullname" . }}-smtp
+  labels:
+    {{- include "smtp-proxy.labels" . | nindent 4 }}
+spec:
+  serviceRef:
+    name: {{ include "smtp-proxy.fullname" . }}
+    port: {{ .Values.service.smtpPort }}
+  targetGroupARN: {{ .Values.targetGroupBinding.smtpTargetGroupArn | quote }}
+  targetType: ip
+---
+apiVersion: elbv2.k8s.aws/v1beta1
+kind: TargetGroupBinding
+metadata:
+  name: {{ include "smtp-proxy.fullname" . }}-submission
+  labels:
+    {{- include "smtp-proxy.labels" . | nindent 4 }}
+spec:
+  serviceRef:
+    name: {{ include "smtp-proxy.fullname" . }}
+    port: {{ .Values.service.submissionPort }}
+  targetGroupARN: {{ .Values.targetGroupBinding.submissionTargetGroupArn | quote }}
+  targetType: ip
+{{- end }}

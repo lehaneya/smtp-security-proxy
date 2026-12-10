@@ -1,0 +1,51 @@
+spring:
+  application:
+    name: ai-gateway
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8443}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# Operator settings; see docs/reference/ai-gateway.md. Tenants can't change any of these.
+ai:
+  provider: ${AI_PROVIDER:anthropic}
+  model: ${AI_MODEL:claude-sonnet-5-5}
+  anthropic-base-url: ${AI_ANTHROPIC_BASE_URL:https://api.anthropic.com}
+  anthropic-effort: ${AI_ANTHROPIC_EFFORT:low}
+  gemini-base-url: ${AI_GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
+  openai-base-url: ${AI_OPENAI_BASE_URL:https://api.openai.com/v1}
+  max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:4096}
+  timeout-seconds: ${AI_TIMEOUT_SECONDS:8}
+  max-message-bytes: ${AI_MAX_MESSAGE_BYTES:1048576}
+  max-context-bytes: ${AI_MAX_CONTEXT_BYTES:16384}
+  max-body-chars: ${AI_MAX_BODY_CHARS:50000}
+  # Estimated tokens for the email (headers + body); the body is cut to fit. Requests can only lower it.
+  max-input-tokens: ${AI_MAX_INPUT_TOKENS:8000}
+  # PII in the subject and body becomes typed placeholders before any provider call. With redaction
+  # on, a Presidio failure fails the call (503 REDACTION_UNAVAILABLE): unredacted text is never sent.
+  redaction:
+    enabled: ${AI_REDACT_PII:true}
+    presidio-url: ${AI_PRESIDIO_URL:}
+    timeout-seconds: ${AI_PRESIDIO_TIMEOUT_SECONDS:3}
+    # Names, dates, places and URLs stay: impersonation and phishing checks need them.
+    entities: ${AI_REDACT_ENTITIES:CREDIT_CARD,CRYPTO,EMAIL_ADDRESS,IBAN_CODE,IP_ADDRESS,MEDICAL_LICENSE,PHONE_NUMBER,UK_NHS,US_BANK_NUMBER,US_DRIVER_LICENSE,US_ITIN,US_PASSPORT,US_SSN}
+    score-threshold: ${AI_REDACT_SCORE_THRESHOLD:0.4}
+  tenant-overrides-file: ${AI_TENANT_OVERRIDES_FILE:}
+  # Management API base URL; tenant keys are checked against it (GET …/customers/{id}/key-check).
+  key-check-url: ${AI_KEY_CHECK_URL:}

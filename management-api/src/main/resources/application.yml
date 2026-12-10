@@ -1,0 +1,119 @@
+spring:
+  application:
+    name: management-api
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/smtp_proxy}
+    username: ${DATABASE_USER:smtp_proxy}
+    password: ${DATABASE_PASSWORD:smtp_proxy}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:5}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+    properties:
+      hibernate:
+        multiTenancy: SCHEMA
+  flyway:
+    enabled: false
+  # Phase 9c paging contract: {content, page} JSON, 25 per page, never more than 100.
+  data:
+    web:
+      pageable:
+        default-page-size: 25
+        max-page-size: 100
+        serialization-mode: via-dto
+  # Errors as application/problem+json with a readable detail (Phase 9c).
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  api:
+    key: ${MANAGEMENT_API_KEY:}
+    # Read-only key for GET /api/v1/policies/{any}, held by quarantine-service for release
+    # routing. Blank disables it.
+    policy-reader-key: ${MANAGEMENT_POLICY_READER_KEY:}
+    # Key of the tenant-provisioner Jobs (Phase 9b): may only issue tenant keys. Blank disables it.
+    provisioner-key: ${MANAGEMENT_PROVISIONER_KEY:}
+  # Automated tenant provisioning (Phase 9b). See docs/reference/management-api.md "Automated provisioning".
+  provisioning:
+    enabled: ${PROVISIONING_ENABLED:false}
+    target: ${PROVISIONING_TARGET:LEAN}
+    namespace: ${PROVISIONING_NAMESPACE:}
+    image: ${PROVISIONING_IMAGE:ghcr.io/lehaneya/tenant-provisioner:latest}
+    service-account: ${PROVISIONING_SERVICE_ACCOUNT:tenant-provisioner}
+    config-map: ${PROVISIONING_CONFIG_MAP:tenant-provisioner-config}
+    key-secret: ${PROVISIONING_KEY_SECRET:tenant-provisioner}
+    key-secret-key: ${PROVISIONING_KEY_SECRET_KEY:provisioner-key}
+    management-api-url: ${PROVISIONING_MANAGEMENT_API_URL:http://management-api:8080}
+    reserved-ports: ${PROVISIONING_RESERVED_PORTS:}
+    port-base: ${PROVISIONING_PORT_BASE:2500}
+  # Portal logins (Phase 9a): OIDC bearer tokens for operators and customer users, alongside
+  # X-API-Key. Off while issuer-uri is blank. See docs/reference/management-api.md "Portal logins".
+  auth:
+    jwt:
+      issuer-uri: ${PORTAL_OIDC_ISSUER_URI:}
+      jwk-set-uri: ${PORTAL_OIDC_JWK_SET_URI:}
+      # Portal app client id(s); required when issuer-uri is set. Comma-separated.
+      audiences: ${PORTAL_OIDC_AUDIENCES:}
+      customer-id-claim: "${PORTAL_OIDC_CUSTOMER_ID_CLAIM:customer_id}"
+      groups-claim: "${PORTAL_OIDC_GROUPS_CLAIM:cognito:groups}"
+      operator-group: "${PORTAL_OIDC_OPERATOR_GROUP:operators}"
+      username-claim: "${PORTAL_OIDC_USERNAME_CLAIM:username}"
+
+  # Webhook "test send" (Phase 9c). Private/internal targets are refused unless this is on;
+  # turn it on only for local development.
+  webhook-test:
+    allow-private-addresses: ${WEBHOOK_TEST_ALLOW_PRIVATE_ADDRESSES:false}
+    min-interval: ${WEBHOOK_TEST_MIN_INTERVAL:PT5S}
+  # Relay post-quantum pre-flight check (Phase 12g, #85). Same address rule as the webhook test.
+  relay-check:
+    allow-private-addresses: ${RELAY_CHECK_ALLOW_PRIVATE_ADDRESSES:false}
+    min-interval: ${RELAY_CHECK_MIN_INTERVAL:PT5S}
+    timeout: ${RELAY_CHECK_TIMEOUT:PT10S}
+    # EHLO name when the tenant has no proxy deployment yet (otherwise its hostname is used).
+    ehlo-name: ${RELAY_CHECK_EHLO_NAME:}
+  # What each tenant's proxy runs (Phase 9e), learned from its policy polls. An unchanged poll is
+  # written at most once per touch-interval; a proxy whose last poll is older than offline-after
+  # shows as OFFLINE. Keep offline-after well above touch-interval + the proxy's poll interval
+  # (SMTP_POLICY_REFRESH_SECONDS, default 60 s).
+  policy-sync:
+    touch-interval: ${POLICY_SYNC_TOUCH_INTERVAL:PT2M}
+    offline-after: ${POLICY_SYNC_OFFLINE_AFTER:PT10M}
+  # Portal origins allowed to call the API from a browser (Phase 9c), comma-separated exact
+  # origins such as https://portal.example.com. Blank: no cross-origin calls.
+  cors:
+    allowed-origins: ${PORTAL_CORS_ALLOWED_ORIGINS:}
+
+quarantine:
+  # quarantine-service, for tenant schema lifecycle and the portal's quarantine pass-through
+  # (Phase 9d, /api/v1/quarantine/**). Blank: both are off (the pass-through answers 503).
+  admin:
+    url: ${QUARANTINE_ADMIN_URL:}
+    apiKey: ${QUARANTINE_API_KEY:}
+  pass-through:
+    # Long enough for a bulk release of 100 messages through the upstream relay.
+    timeout: ${QUARANTINE_PASS_THROUGH_TIMEOUT:PT2M}
+
+springdoc:
+  # 3.1, so component schemas (e.g. CustomerPolicy, Phase 9c) are plain JSON Schema 2020-12.
+  api-docs:
+    version: openapi_3_1
+  swagger-ui:
+    path: /swagger-ui.html
