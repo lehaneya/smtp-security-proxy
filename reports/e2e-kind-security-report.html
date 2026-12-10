@@ -2,123 +2,597 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>SMTP Mail Security Proxy - Local Kind E2E Security Test Report</title>
+  <title>SMTP Mail Security Proxy - Kind E2E Report</title>
   <style>
-    body { font-family: Arial, sans-serif; color: #17202a; line-height: 1.42; margin: 36px; }
-    h1, h2, h3 { color: #102a43; }
-    h1 { font-size: 24px; margin-bottom: 4px; }
-    h2 { font-size: 18px; margin-top: 26px; border-bottom: 1px solid #d9e2ec; padding-bottom: 4px; }
-    h3 { font-size: 15px; margin-top: 18px; }
+    @page { size: A4 landscape; margin: 12mm; }
+    body { font-family: Arial, sans-serif; color: #17202a; line-height: 1.35; margin: 0; font-size: 11px; }
+    h1, h2 { color: #102a43; }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    h2 { font-size: 16px; margin-top: 20px; border-bottom: 1px solid #d9e2ec; padding-bottom: 4px; break-after: avoid; }
     table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; }
-    th, td { border: 1px solid #bcccdc; padding: 7px; vertical-align: top; font-size: 12px; }
+    th, td { border: 1px solid #bcccdc; padding: 6px; vertical-align: top; font-size: 10px; overflow-wrap: anywhere; }
     th { background: #f0f4f8; text-align: left; }
     code, pre { font-family: "Liberation Mono", Consolas, monospace; font-size: 11px; }
     pre { background: #f7f9fb; border: 1px solid #d9e2ec; padding: 10px; white-space: pre-wrap; }
-    .status-fail { color: #b42318; font-weight: bold; }
-    .status-pass { color: #027a48; font-weight: bold; }
+    .pass { color: #027a48; font-weight: bold; }
+    .fail { color: #b42318; font-weight: bold; }
     .muted { color: #52606d; }
+    .summary-table th { width: 140px; }
+    .results-table { table-layout: fixed; }
+    .results-table .index-col { width: 34px; }
+    .results-table .status-col { width: 68px; }
+    .results-table .test-col { width: 33%; }
+    .index-cell, .status-cell { text-align: center; white-space: nowrap; overflow-wrap: normal; }
+    .results-table tr { break-inside: avoid; }
   </style>
 </head>
 <body>
-  <h1>SMTP Mail Security Proxy - Local Kind E2E Security Test Report</h1>
-  <p class="muted">Generated: 2026-05-03 17:25 America/Toronto<br>
+  <h1>SMTP Mail Security Proxy - Local Kind E2E Report</h1>
+  <p class="muted">Started: 2026-12-10T14:42:38-05:00<br>
+  Generated: 2026-12-10T14:51:01-05:00<br>
   Repository: <code>/home/aaron/source/smtp-mail-proxy</code><br>
-  Harness: <code>./deploy/kind/e2e-test.sh</code></p>
+  Harness: <code>deploy/kind/e2e-test.sh</code></p>
 
-  <h2>Executive Summary</h2>
-  <table>
-    <tr><th>Area</th><th>Result</th><th>Notes</th></tr>
-    <tr><td>Maven package</td><td class="status-pass">PASS</td><td>All modules packaged with <code>-DskipTests</code>.</td></tr>
-    <tr><td>Docker image build</td><td class="status-pass">PASS</td><td><code>smtp-proxy:local</code>, <code>management-api:local</code>, and <code>quarantine-service:local</code> built successfully after Docker access was granted.</td></tr>
-    <tr><td>kind bootstrap</td><td class="status-pass">PASS / PARTIAL</td><td>Core dependencies and manifests applied; app deployment rollout exposed failures.</td></tr>
-    <tr><td>E2E assertions</td><td class="status-fail">BLOCKED</td><td>Assertions did not run because <code>management-api</code> failed rollout.</td></tr>
-    <tr><td>Overall run</td><td class="status-fail">FAIL</td><td>The run ended with <code>error: timed out waiting for the condition</code>.</td></tr>
+  <h2>Summary</h2>
+  <table class="summary-table">
+    <tr><th>Overall Result</th><td class="pass">PASS</td></tr>
+    <tr><th>Exit Code</th><td><code>0</code></td></tr>
+<tr><th>Individual Tests</th><td><code>86</code></td></tr>
+<tr><th>Passed</th><td class="pass">86</td></tr>
+<tr><th>Failed</th><td class="fail">0</td></tr>
+    <tr><th>Report Directory</th><td><code>/home/aaron/source/smtp-mail-proxy/reports/e2e-kind-1796931758</code></td></tr>
+    <tr><th>Raw Run Log</th><td><code>/home/aaron/source/smtp-mail-proxy/reports/e2e-kind-1796931758/run.log</code></td></tr>
   </table>
 
-  <h2>Run Timeline</h2>
-  <table>
-    <tr><th>Step</th><th>Observed Result</th></tr>
-    <tr><td>Initial unprivileged run</td><td>Stopped at Docker access: permission denied on <code>/var/run/docker.sock</code>.</td></tr>
-    <tr><td>Escalated full run</td><td>Built images and started kind, but the existing cluster served old <code>:local</code> pods; quarantine tenant provisioning returned HTTP 404.</td></tr>
-    <tr><td>Harness adjustment</td><td>Added rollout restart after loading fresh local images so kind uses the newly built images.</td></tr>
-    <tr><td>Final full run</td><td>Fresh app pods started; <code>management-api</code> entered <code>CrashLoopBackOff</code> due to Flyway checksum validation failure.</td></tr>
+  <h2>Bugs / Findings Detected</h2>
+  <ul>
+<li>No product or environment bugs were detected from captured logs.</li>
+  </ul>
+
+  <h2>Individual Test Results</h2>
+  <table class="results-table">
+    <colgroup>
+      <col class="index-col">
+      <col class="status-col">
+      <col class="test-col">
+      <col>
+    </colgroup>
+    <tr><th>#</th><th>Status</th><th>Test</th><th>Details</th></tr>
+<tr><td class="index-cell">1</td><td class="status-cell pass">PASS</td><td>Maven package</td><td>Command completed successfully.</td></tr>
+<tr><td class="index-cell">2</td><td class="status-cell pass">PASS</td><td>Docker image build: smtp-proxy</td><td>Command completed successfully.</td></tr>
+<tr><td class="index-cell">3</td><td class="status-cell pass">PASS</td><td>Docker image build: management-api</td><td>Command completed successfully.</td></tr>
+<tr><td class="index-cell">4</td><td class="status-cell pass">PASS</td><td>Docker image build: quarantine-service</td><td>Command completed successfully.</td></tr>
+<tr><td class="index-cell">5</td><td class="status-cell pass">PASS</td><td>Docker image build: ai-gateway</td><td>Command completed successfully.</td></tr>
+<tr><td class="index-cell">6</td><td class="status-cell pass">PASS</td><td>kind stack bootstrap</td><td>Command completed successfully.</td></tr>
+<tr><td class="index-cell">7</td><td class="status-cell pass">PASS</td><td>start port-forward for smtp-proxy</td><td>Forwarded 127.0.0.1:12525 to service smtp-proxy:2525.</td></tr>
+<tr><td class="index-cell">8</td><td class="status-cell pass">PASS</td><td>start port-forward for smtp-proxy</td><td>Forwarded 127.0.0.1:19080 to service smtp-proxy:8080.</td></tr>
+<tr><td class="index-cell">9</td><td class="status-cell pass">PASS</td><td>start port-forward for management-api</td><td>Forwarded 127.0.0.1:18080 to service management-api:8080.</td></tr>
+<tr><td class="index-cell">10</td><td class="status-cell pass">PASS</td><td>start port-forward for quarantine-service</td><td>Forwarded 127.0.0.1:18081 to service quarantine-service:8081.</td></tr>
+<tr><td class="index-cell">11</td><td class="status-cell pass">PASS</td><td>start port-forward for mailhog</td><td>Forwarded 127.0.0.1:18025 to service mailhog:8025.</td></tr>
+<tr><td class="index-cell">12</td><td class="status-cell pass">PASS</td><td>start port-forward for ai-gateway</td><td>Forwarded 127.0.0.1:18443 to service ai-gateway:8443.</td></tr>
+<tr><td class="index-cell">13</td><td class="status-cell pass">PASS</td><td>wait for smtp-proxy</td><td>TCP port 12525 accepted a connection.</td></tr>
+<tr><td class="index-cell">14</td><td class="status-cell pass">PASS</td><td>wait for smtp-proxy metrics</td><td>HTTP endpoint became ready at http://127.0.0.1:19080/actuator/health.</td></tr>
+<tr><td class="index-cell">15</td><td class="status-cell pass">PASS</td><td>wait for management-api</td><td>HTTP endpoint became ready at https://127.0.0.1:18080/actuator/health/readiness.</td></tr>
+<tr><td class="index-cell">16</td><td class="status-cell pass">PASS</td><td>wait for quarantine-service</td><td>HTTP endpoint became ready at https://127.0.0.1:18081/actuator/health/readiness.</td></tr>
+<tr><td class="index-cell">17</td><td class="status-cell pass">PASS</td><td>wait for mailhog</td><td>HTTP endpoint became ready at http://127.0.0.1:18025/api/v2/messages.</td></tr>
+<tr><td class="index-cell">18</td><td class="status-cell pass">PASS</td><td>wait for ai-gateway</td><td>HTTP endpoint became ready at https://127.0.0.1:18443/actuator/health/readiness.</td></tr>
+<tr><td class="index-cell">19</td><td class="status-cell pass">PASS</td><td>quarantine tenant provisioning</td><td>Expected and got HTTP 201.</td></tr>
+<tr><td class="index-cell">20</td><td class="status-cell pass">PASS</td><td>alternate quarantine tenant provisioning</td><td>Expected and got HTTP 201.</td></tr>
+<tr><td class="index-cell">21</td><td class="status-cell pass">PASS</td><td>management API rejects missing API key</td><td>Expected HTTP 401/403, got 401.</td></tr>
+<tr><td class="index-cell">22</td><td class="status-cell pass">PASS</td><td>management API rejects wrong API key</td><td>Expected HTTP 401/403, got 401.</td></tr>
+<tr><td class="index-cell">23</td><td class="status-cell pass">PASS</td><td>valid customer upsert</td><td>Expected HTTP one of [200 201], got 201.</td></tr>
+<tr><td class="index-cell">24</td><td class="status-cell pass">PASS</td><td>invalid customer ID rejected</td><td>Expected and got HTTP 400.</td></tr>
+<tr><td class="index-cell">25</td><td class="status-cell pass">PASS</td><td>policy create</td><td>Expected and got HTTP 200.</td></tr>
+<tr><td class="index-cell">26</td><td class="status-cell pass">PASS</td><td>policy create version header</td><td>Output contained &#39;X-Policy-Version: 1&#39;.</td></tr>
+<tr><td class="index-cell">27</td><td class="status-cell pass">PASS</td><td>policy body round trip</td><td>Downloaded policy body matched uploaded YAML.</td></tr>
+<tr><td class="index-cell">28</td><td class="status-cell pass">PASS</td><td>policy conditional GET</td><td>Expected and got HTTP 304.</td></tr>
+<tr><td class="index-cell">29</td><td class="status-cell pass">PASS</td><td>policy update</td><td>Expected and got HTTP 200.</td></tr>
+<tr><td class="index-cell">30</td><td class="status-cell pass">PASS</td><td>policy update version header</td><td>Output contained &#39;X-Policy-Version: 2&#39;.</td></tr>
+<tr><td class="index-cell">31</td><td class="status-cell pass">PASS</td><td>policy version history length</td><td>Expected and got &#39;2&#39;.</td></tr>
+<tr><td class="index-cell">32</td><td class="status-cell pass">PASS</td><td>policy delete</td><td>Expected and got HTTP 204.</td></tr>
+<tr><td class="index-cell">33</td><td class="status-cell pass">PASS</td><td>deleted policy is not found</td><td>Expected and got HTTP 404.</td></tr>
+<tr><td class="index-cell">34</td><td class="status-cell pass">PASS</td><td>quarantine total for e2e_customer</td><td>Expected and observed 0 quarantined message(s).</td></tr>
+<tr><td class="index-cell">35</td><td class="status-cell pass">PASS</td><td>clean SMTP message accepted</td><td>SMTP transaction completed successfully.</td></tr>
+<tr><td class="index-cell">36</td><td class="status-cell pass">PASS</td><td>MailHog subject count for E2E clean 1796932157</td><td>Expected and observed 1 delivered message(s).</td></tr>
+<tr><td class="index-cell">37</td><td class="status-cell pass">PASS</td><td>EICAR message rejected</td><td>Output contained &#39;550 Malware detected&#39;.</td></tr>
+<tr><td class="index-cell">38</td><td class="status-cell pass">PASS</td><td>credit-card SMTP message accepted for scanning</td><td>SMTP transaction completed successfully.</td></tr>
+<tr><td class="index-cell">39</td><td class="status-cell pass">PASS</td><td>quarantine total for e2e_customer</td><td>Expected and observed 1 quarantined message(s).</td></tr>
+<tr><td class="index-cell">40</td><td class="status-cell pass">PASS</td><td>credit-card PII is not delivered before release</td><td>Expected and got &#39;0&#39;.</td></tr>
+<tr><td class="index-cell">41</td><td class="status-cell pass">PASS</td><td>SSN SMTP message accepted for scanning</td><td>SMTP transaction completed successfully.</td></tr>
+<tr><td class="index-cell">42</td><td class="status-cell pass">PASS</td><td>quarantine total for e2e_customer</td><td>Expected and observed 2 quarantined message(s).</td></tr>
+<tr><td class="index-cell">43</td><td class="status-cell pass">PASS</td><td>SSN PII is not delivered before release</td><td>Expected and got &#39;0&#39;.</td></tr>
+<tr><td class="index-cell">44</td><td class="status-cell pass">PASS</td><td>alternate tenant cannot see quarantined messages</td><td>Expected and got &#39;0&#39;.</td></tr>
+<tr><td class="index-cell">45</td><td class="status-cell pass">PASS</td><td>quarantine API rejects missing API key</td><td>Expected HTTP 401/403, got 403.</td></tr>
+<tr><td class="index-cell">46</td><td class="status-cell pass">PASS</td><td>quarantine API rejects wrong API key</td><td>Expected HTTP 401/403, got 403.</td></tr>
+<tr><td class="index-cell">47</td><td class="status-cell pass">PASS</td><td>quarantine API rejects invalid customer ID</td><td>Expected and got HTTP 400.</td></tr>
+<tr><td class="index-cell">48</td><td class="status-cell pass">PASS</td><td>latest quarantine ID lookup</td><td>Found quarantined message ID 431a51f0-5e20-4827-a2c6-dfc3c8c8c4aa.</td></tr>
+<tr><td class="index-cell">49</td><td class="status-cell pass">PASS</td><td>quarantine release</td><td>Expected and got HTTP 200.</td></tr>
+<tr><td class="index-cell">50</td><td class="status-cell pass">PASS</td><td>MailHog subject count for E2E ssn 1796932161</td><td>Expected and observed 1 delivered message(s).</td></tr>
+<tr><td class="index-cell">51</td><td class="status-cell pass">PASS</td><td>duplicate quarantine release conflicts</td><td>Expected and got HTTP 409.</td></tr>
+<tr><td class="index-cell">52</td><td class="status-cell pass">PASS</td><td>quarantine delete</td><td>Expected and got HTTP 204.</td></tr>
+<tr><td class="index-cell">53</td><td class="status-cell pass">PASS</td><td>cross-tenant quarantine item lookup hidden</td><td>Expected and got HTTP 404.</td></tr>
+<tr><td class="index-cell">54</td><td class="status-cell pass">PASS</td><td>unknown quarantine item returns 404</td><td>Expected and got HTTP 404.</td></tr>
+<tr><td class="index-cell">55</td><td class="status-cell pass">PASS</td><td>percent-encoded SMTP envelope injection is rejected</td><td>Output contained &#39;501&#39;.</td></tr>
+<tr><td class="index-cell">56</td><td class="status-cell pass">PASS</td><td>management-api key-check accepts the tenant&#39;s own key</td><td>Expected and got HTTP 204.</td></tr>
+<tr><td class="index-cell">57</td><td class="status-cell pass">PASS</td><td>management-api key-check refuses the key for another tenant</td><td>Expected HTTP 401/403, got 403.</td></tr>
+<tr><td class="index-cell">58</td><td class="status-cell pass">PASS</td><td>management-api key-check refuses the operator key</td><td>Expected HTTP 401/403, got 403.</td></tr>
+<tr><td class="index-cell">59</td><td class="status-cell pass">PASS</td><td>ai-gateway rejects a request without a key</td><td>Expected and got HTTP 401.</td></tr>
+<tr><td class="index-cell">60</td><td class="status-cell pass">PASS</td><td>ai-gateway rejects a wrong tenant key</td><td>Expected and got HTTP 401.</td></tr>
+<tr><td class="index-cell">61</td><td class="status-cell pass">PASS</td><td>ai-gateway rejects a tenant key presented for another tenant</td><td>Expected and got HTTP 401.</td></tr>
+<tr><td class="index-cell">62</td><td class="status-cell pass">PASS</td><td>ai-gateway rejects the operator key</td><td>Expected and got HTTP 401.</td></tr>
+<tr><td class="index-cell">63</td><td class="status-cell pass">PASS</td><td>ai-gateway passes a valid tenant key and fails closed without a provider key (UNCONFIGURED)</td><td>Expected and got HTTP 503.</td></tr>
+<tr><td class="index-cell">64</td><td class="status-cell pass">PASS</td><td>ai-gateway redacts through Presidio before the provider call</td><td>Output contained &#39;&quot;UNCONFIGURED&quot;&#39;.</td></tr>
+<tr><td class="index-cell">65</td><td class="status-cell pass">PASS</td><td>smtp-proxy health</td><td>Output contained &#39;UP&#39;.</td></tr>
+<tr><td class="index-cell">66</td><td class="status-cell pass">PASS</td><td>management-api readiness</td><td>Output contained &#39;UP&#39;.</td></tr>
+<tr><td class="index-cell">67</td><td class="status-cell pass">PASS</td><td>quarantine-service readiness</td><td>Output contained &#39;UP&#39;.</td></tr>
+<tr><td class="index-cell">68</td><td class="status-cell pass">PASS</td><td>received metric present</td><td>Output contained &#39;smtp_messages_received_total&#39;.</td></tr>
+<tr><td class="index-cell">69</td><td class="status-cell pass">PASS</td><td>rejected metric present</td><td>Output contained &#39;smtp_messages_rejected_total&#39;.</td></tr>
+<tr><td class="index-cell">70</td><td class="status-cell pass">PASS</td><td>quarantined metric present</td><td>Output contained &#39;smtp_messages_quarantined_total&#39;.</td></tr>
+<tr><td class="index-cell">71</td><td class="status-cell pass">PASS</td><td>accepted metric present</td><td>Output contained &#39;smtp_messages_accepted_total&#39;.</td></tr>
+<tr><td class="index-cell">72</td><td class="status-cell pass">PASS</td><td>ClamAV scaled down</td><td>deploy/clamav has no pods.</td></tr>
+<tr><td class="index-cell">73</td><td class="status-cell pass">PASS</td><td>message deferred (451) while ClamAV is down</td><td>Expected and got &#39;451&#39;.</td></tr>
+<tr><td class="index-cell">74</td><td class="status-cell pass">PASS</td><td>deferral text names the scan failure</td><td>Output contained &#39;4.7.0 Message could not be scanned&#39;.</td></tr>
+<tr><td class="index-cell">75</td><td class="status-cell pass">PASS</td><td>deferred message not relayed while ClamAV is down</td><td>Expected and got &#39;0&#39;.</td></tr>
+<tr><td class="index-cell">76</td><td class="status-cell pass">PASS</td><td>scan_failed deferral counted in smtp_messages_deferred_total</td><td>Output contained &#39;reason=&quot;scan_failed&quot;&#39;.</td></tr>
+<tr><td class="index-cell">77</td><td class="status-cell pass">PASS</td><td>retry 1 deferred, nothing relayed</td><td>Expected and got &#39;0&#39;.</td></tr>
+<tr><td class="index-cell">78</td><td class="status-cell pass">PASS</td><td>retry 2 deferred, nothing relayed</td><td>Expected and got &#39;0&#39;.</td></tr>
+<tr><td class="index-cell">79</td><td class="status-cell pass">PASS</td><td>retry 3 deferred, nothing relayed</td><td>Expected and got &#39;0&#39;.</td></tr>
+<tr><td class="index-cell">80</td><td class="status-cell pass">PASS</td><td>retry 4 deferred, nothing relayed</td><td>Expected and got &#39;0&#39;.</td></tr>
+<tr><td class="index-cell">81</td><td class="status-cell pass">PASS</td><td>retry 5 deferred, nothing relayed</td><td>Expected and got &#39;0&#39;.</td></tr>
+<tr><td class="index-cell">82</td><td class="status-cell pass">PASS</td><td>retry 6 deferred, nothing relayed</td><td>Expected and got &#39;0&#39;.</td></tr>
+<tr><td class="index-cell">83</td><td class="status-cell pass">PASS</td><td>deferred while ClamAV was loading</td><td>6 retries got 451 before ClamAV was Ready.</td></tr>
+<tr><td class="index-cell">84</td><td class="status-cell pass">PASS</td><td>ClamAV Ready when the message was accepted</td><td>Expected and got &#39;1&#39;.</td></tr>
+<tr><td class="index-cell">85</td><td class="status-cell pass">PASS</td><td>message accepted after ClamAV loaded</td><td>Accepted on retry 7, 93s after scaling ClamAV up.</td></tr>
+<tr><td class="index-cell">86</td><td class="status-cell pass">PASS</td><td>MailHog subject count for E2E scanner outage 1796932163</td><td>Expected and observed 1 delivered message(s).</td></tr>
   </table>
 
-  <h2>Bugs Found</h2>
-  <h3>BUG-1: kind bootstrap can use stale <code>:local</code> images and old running pods</h3>
+  <h2>Test Scope</h2>
   <table>
-    <tr><th>Severity</th><td>High for local E2E reliability</td></tr>
-    <tr><th>Evidence</th><td>The first escalated run loaded new images but the cluster still had old pods such as <code>management-api-b5bfdf95-d9kff</code> aged 17 days. The suite then hit HTTP 404 for <code>POST /admin/v1/tenants/e2e_customer</code>.</td></tr>
-    <tr><th>Impact</th><td>Local E2E tests may run against stale code even after successful image builds, producing false failures or false passes.</td></tr>
-    <tr><th>Mitigation Applied</th><td>The new harness now runs <code>kubectl rollout restart</code> for <code>management-api</code>, <code>quarantine-service</code>, and <code>smtp-proxy</code> after <code>kind load docker-image</code>.</td></tr>
-    <tr><th>Recommended Fix</th><td>Move this behavior into <code>deploy/kind/bootstrap.sh</code> or use immutable image tags per run so Kubernetes always deploys the intended image.</td></tr>
+    <tr><th>Group</th><th>Coverage</th></tr>
+    <tr><td>Build</td><td>Maven package and three local Docker images.</td></tr>
+    <tr><td>Deployment</td><td>kind stack bootstrap, local image load, app rollout, and port-forward readiness.</td></tr>
+    <tr><td>SMTP Security</td><td>Clean relay, EICAR rejection, credit-card/SSN quarantine, and envelope injection rejection.</td></tr>
+    <tr><td>APIs</td><td>Management auth/policy lifecycle, quarantine auth/list/get/release/delete, tenant isolation.</td></tr>
+    <tr><td>Observability</td><td>Health and Prometheus metrics availability.</td></tr>
   </table>
 
-  <h3>BUG-2: Reused kind Postgres state breaks management-api startup after migration checksum changes</h3>
-  <table>
-    <tr><th>Severity</th><td>Critical for local E2E startup</td></tr>
-    <tr><th>Evidence</th><td><code>management-api</code> crashed during startup with <code>FlywayValidateException</code>: migration version 1 checksum mismatch. Applied checksum: <code>1161232597</code>; resolved checksum: <code>-1675011120</code>.</td></tr>
-    <tr><th>Impact</th><td>The full E2E suite cannot progress to SMTP/security assertions when an existing kind cluster has old schema history.</td></tr>
-    <tr><th>Likely Cause</th><td>The local kind stack reuses an existing cluster and Postgres pod/data. A migration file changed after it had already been applied.</td></tr>
-    <tr><th>Recommended Fix</th><td>For local E2E, either recreate the kind cluster/database on each run, add a controlled reset mode, or avoid editing applied migrations and create new versioned migrations instead. Do not use Flyway repair automatically unless explicitly intended.</td></tr>
-  </table>
-
-  <h3>BUG-3: management-api tenant lifecycle is not wired to quarantine-service in kind</h3>
-  <table>
-    <tr><th>Severity</th><td>Medium</td></tr>
-    <tr><th>Evidence</th><td>Crash logs include: <code>quarantine.admin.url is not set - tenant lifecycle calls to quarantine-service are disabled</code>.</td></tr>
-    <tr><th>Impact</th><td>Creating a customer in management-api does not provision the corresponding quarantine tenant in the kind environment. Manual or separate quarantine tenant provisioning is required.</td></tr>
-    <tr><th>Recommended Fix</th><td>Set <code>QUARANTINE_ADMIN_URL=http://quarantine-service:8081</code> and <code>QUARANTINE_API_KEY=quarantine-dev-key</code> in <code>deploy/kind/20-management-api.yaml</code>.</td></tr>
-  </table>
-
-  <h3>BUG-4: README/manual E2E fixture previously used an invalid tenant ID</h3>
-  <table>
-    <tr><th>Severity</th><td>Medium</td></tr>
-    <tr><th>Evidence</th><td>The tenant validator allows <code>^[a-z][a-z0-9_]{1,62}$</code>, but the previous kind fixture and README used <code>e2e-customer</code>.</td></tr>
-    <tr><th>Impact</th><td>Quarantine and tenant-scoped APIs reject hyphenated IDs with HTTP 400.</td></tr>
-    <tr><th>Mitigation Applied</th><td>The kind SMTP proxy policy/env and README examples were changed to <code>e2e_customer</code>.</td></tr>
-  </table>
-
-  <h2>Assertion Coverage Status</h2>
-  <table>
-    <tr><th>Test Group</th><th>Status</th><th>Reason</th></tr>
-    <tr><td>SMTP clean relay</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
-    <tr><td>EICAR malware rejection</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
-    <tr><td>PII quarantine</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
-    <tr><td>Quarantine list/get/release/delete</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
-    <tr><td>Management API auth and policy lifecycle</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
-    <tr><td>Metrics and health</td><td class="status-fail">Not reached</td><td>Blocked by management-api rollout failure.</td></tr>
-  </table>
-
-  <h2>Key Evidence</h2>
-  <h3>Final E2E output tail</h3>
-  <pre>[e2e] Restarting app deployments to pick up freshly loaded :local images
+  <h2>Run Log Tail</h2>
+  <pre>clusterrolebinding.rbac.authorization.k8s.io/cert-manager-controller-ingress-shim created
+clusterrolebinding.rbac.authorization.k8s.io/cert-manager-controller-approve:cert-manager-io created
+clusterrolebinding.rbac.authorization.k8s.io/cert-manager-controller-certificatesigningrequests created
+clusterrolebinding.rbac.authorization.k8s.io/cert-manager-webhook:subjectaccessreviews created
+role.rbac.authorization.k8s.io/cert-manager-cainjector:leaderelection created
+role.rbac.authorization.k8s.io/cert-manager:leaderelection created
+role.rbac.authorization.k8s.io/cert-manager-tokenrequest created
+role.rbac.authorization.k8s.io/cert-manager-webhook:dynamic-serving created
+rolebinding.rbac.authorization.k8s.io/cert-manager-cainjector:leaderelection created
+rolebinding.rbac.authorization.k8s.io/cert-manager:leaderelection created
+rolebinding.rbac.authorization.k8s.io/cert-manager-cert-manager-tokenrequest created
+rolebinding.rbac.authorization.k8s.io/cert-manager-webhook:dynamic-serving created
+service/cert-manager-cainjector created
+service/cert-manager created
+service/cert-manager-webhook created
+deployment.apps/cert-manager-cainjector created
+deployment.apps/cert-manager created
+deployment.apps/cert-manager-webhook created
+mutatingwebhookconfiguration.admissionregistration.k8s.io/cert-manager-webhook created
+validatingwebhookconfiguration.admissionregistration.k8s.io/cert-manager-webhook created
+deployment.apps/cert-manager condition met
+deployment.apps/cert-manager-webhook condition met
+deployment.apps/cert-manager-cainjector condition met
+issuer.cert-manager.io/internal-selfsigned unchanged
+certificate.cert-manager.io/internal-ca unchanged
+issuer.cert-manager.io/internal-ca unchanged
+certificate.cert-manager.io/postgres-tls unchanged
+certificate.cert-manager.io/management-api-tls unchanged
+certificate.cert-manager.io/quarantine-service-tls unchanged
+certificate.cert-manager.io/ai-gateway-tls unchanged
+certificate.cert-manager.io/clamav-tls unchanged
+certificate.cert-manager.io/presidio-analyzer-tls unchanged
+certificate.cert-manager.io/ai-gateway-tls condition met
+certificate.cert-manager.io/clamav-tls condition met
+certificate.cert-manager.io/internal-ca condition met
+certificate.cert-manager.io/management-api-tls condition met
+certificate.cert-manager.io/postgres-tls condition met
+certificate.cert-manager.io/presidio-analyzer-tls condition met
+certificate.cert-manager.io/quarantine-service-tls condition met
+configmap/internal-ca-bundle created
+configmap/postgres-init created
+configmap/postgres-hba created
+deployment.apps/postgres created
+service/postgres created
+configmap/s3-init created
+deployment.apps/s3 created
+service/s3 created
+deployment.apps/clamav created
+service/clamav created
+deployment.apps/presidio-analyzer created
+service/presidio-analyzer created
+deployment.apps/mailhog created
+service/mailhog created
+deployment.apps/mock-oidc created
+service/mock-oidc created
+deployment.apps/postgres condition met
+deployment.apps/s3 condition met
+deployment.apps/mailhog condition met
+deployment.apps/mock-oidc condition met
+[bootstrap] Waiting for presidio-analyzer
+deployment.apps/presidio-analyzer condition met
+[bootstrap] Waiting for clamav (first start loads the signature database)
+Waiting for deployment &quot;clamav&quot; rollout to finish: 0 of 1 updated replicas are available...
+deployment &quot;clamav&quot; successfully rolled out
+[bootstrap] Dropping and recreating management_api and quarantine databases
+deployment.apps/postgres condition met
+DROP DATABASE
+DROP DATABASE
+CREATE DATABASE
+CREATE DATABASE
+secret/management-api-secrets created
+deployment.apps/management-api created
+service/management-api created
+secret/quarantine-service-secrets created
+deployment.apps/quarantine-service created
+service/quarantine-service created
+configmap/smtp-proxy-policy created
+secret/smtp-proxy-secrets created
+deployment.apps/smtp-proxy created
+service/smtp-proxy created
+deployment.apps/ai-gateway created
+service/ai-gateway created
 deployment.apps/management-api restarted
 deployment.apps/quarantine-service restarted
 deployment.apps/smtp-proxy restarted
-Waiting for deployment "management-api" rollout to finish: 1 old replicas are pending termination...
-error: timed out waiting for the condition</pre>
+deployment.apps/ai-gateway restarted
+Waiting for deployment &quot;management-api&quot; rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment &quot;management-api&quot; rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment &quot;management-api&quot; rollout to finish: 1 old replicas are pending termination...
+deployment &quot;management-api&quot; successfully rolled out
+deployment &quot;quarantine-service&quot; successfully rolled out
+deployment &quot;smtp-proxy&quot; successfully rolled out
+deployment &quot;ai-gateway&quot; successfully rolled out
+NAME                                  READY   STATUS        RESTARTS   AGE     IP            NODE                           NOMINATED NODE   READINESS GATES
+ai-gateway-554fbfc94b-xxznz           1/1     Running       0          26s     10.244.0.21   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+clamav-87f455b46-66qlc                2/2     Running       0          2m49s   10.244.0.10   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+mailhog-6df5f6d754-k9jff              1/1     Running       0          2m49s   10.244.0.12   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+management-api-55597cf98f-9j7ll       1/1     Terminating   0          27s     10.244.0.14   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+management-api-7b5f44b9cb-qwrnd       1/1     Running       0          26s     10.244.0.18   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+mock-oidc-5cbd7d8f7b-kn8pd            1/1     Running       0          2m48s   10.244.0.13   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+postgres-7cbff5488b-km9d8             1/1     Running       0          2m50s   10.244.0.8    smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+presidio-analyzer-6c7b8f4fd8-gmcfc    2/2     Running       0          2m49s   10.244.0.11   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+quarantine-service-7b79cccf57-chj5n   1/1     Running       0          26s     10.244.0.19   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+s3-6f74489794-npw74                   1/1     Running       0          2m50s   10.244.0.9    smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+smtp-proxy-7cb9f66b98-fltl9           1/1     Running       0          26s     10.244.0.20   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+[e2e] Starting local port-forwards
+[e2e] Provisioning test tenants
+[e2e] Testing management API auth, tenant validation, and policy lifecycle
+[e2e] Testing SMTP malware, PII, quarantine, release, delete, and tenant isolation
+[e2e] Testing ai-gateway tenant key checks
+[e2e] Testing health and metrics
+[e2e] Testing scanner outage: mail is deferred until ClamAV has loaded
+[e2e]   retry 1 at +1s: reply 451, clamav ready=0
+[e2e]   retry 2 at +16s: reply 451, clamav ready=0
+[e2e]   retry 3 at +31s: reply 451, clamav ready=0
+[e2e]   retry 4 at +47s: reply 451, clamav ready=0
+[e2e]   retry 5 at +62s: reply 451, clamav ready=0
+[e2e]   retry 6 at +77s: reply 451, clamav ready=0
+[e2e]   retry 7 at +93s: reply 250, clamav ready=1
+[e2e] All E2E security checks passed</pre>
 
-  <h3>management-api crash excerpt</h3>
-  <pre>org.flywaydb.core.api.exception.FlywayValidateException: Validate failed: Migrations have failed validation
-Migration checksum mismatch for migration version 1
--&gt; Applied to database : 1161232597
--&gt; Resolved locally    : -1675011120</pre>
+  <h2>Kubernetes Status</h2>
+  <pre>NAME                                      READY   STATUS    RESTARTS   AGE     IP            NODE                           NOMINATED NODE   READINESS GATES
+pod/ai-gateway-554fbfc94b-xxznz           1/1     Running   0          2m17s   10.244.0.21   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+pod/clamav-87f455b46-cc6gg                2/2     Running   0          93s     10.244.0.22   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+pod/mailhog-6df5f6d754-k9jff              1/1     Running   0          4m40s   10.244.0.12   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+pod/management-api-7b5f44b9cb-qwrnd       1/1     Running   0          2m17s   10.244.0.18   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+pod/mock-oidc-5cbd7d8f7b-kn8pd            1/1     Running   0          4m39s   10.244.0.13   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+pod/postgres-7cbff5488b-km9d8             1/1     Running   0          4m41s   10.244.0.8    smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+pod/presidio-analyzer-6c7b8f4fd8-gmcfc    2/2     Running   0          4m40s   10.244.0.11   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+pod/quarantine-service-7b79cccf57-chj5n   1/1     Running   0          2m17s   10.244.0.19   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+pod/s3-6f74489794-npw74                   1/1     Running   0          4m41s   10.244.0.9    smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
+pod/smtp-proxy-7cb9f66b98-fltl9           1/1     Running   0          2m17s   10.244.0.20   smtp-proxy-e2e-control-plane   &lt;none&gt;           &lt;none&gt;
 
-  <h3>Kubernetes final status excerpt</h3>
-  <pre>pod/management-api-686df84bd6-rn6lm      0/1     CrashLoopBackOff
-pod/management-api-b5bfdf95-d9kff        1/1     Running
-pod/quarantine-service-7df797897-5m5cq   1/1     Running
-pod/smtp-proxy-5766646466-2hwwz          1/1     Running</pre>
+NAME                                 READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS              IMAGES                                                                                 SELECTOR
+deployment.apps/ai-gateway           1/1     1            1           2m18s   ai-gateway              ai-gateway:local                                                                       app=ai-gateway
+deployment.apps/clamav               1/1     1            1           4m40s   clamav,tls              clamav/clamav:1.4,ghostunnel/ghostunnel:v1.11.5-distroless                             app=clamav
+deployment.apps/mailhog              1/1     1            1           4m40s   mailhog                 mailhog/mailhog:v1.0.1                                                                 app=mailhog
+deployment.apps/management-api       1/1     1            1           2m19s   management-api          management-api:local                                                                   app=management-api
+deployment.apps/mock-oidc            1/1     1            1           4m40s   mock-oidc               ghcr.io/navikt/mock-oauth2-server:2.1.10                                               app=mock-oidc
+deployment.apps/postgres             1/1     1            1           4m41s   postgres                postgres:16-alpine                                                                     app=postgres
+deployment.apps/presidio-analyzer    1/1     1            1           4m40s   presidio-analyzer,tls   mcr.microsoft.com/presidio-analyzer:2.2.362,ghostunnel/ghostunnel:v1.11.5-distroless   app=presidio-analyzer
+deployment.apps/quarantine-service   1/1     1            1           2m18s   quarantine-service      quarantine-service:local                                                               app=quarantine-service
+deployment.apps/s3                   1/1     1            1           4m41s   s3                      localstack/localstack:3.4                                                              app=s3
+deployment.apps/smtp-proxy           1/1     1            1           2m18s   smtp-proxy              smtp-proxy:local                                                                       app=smtp-proxy
 
-  <h2>Artifacts</h2>
-  <table>
-    <tr><th>Artifact</th><th>Path</th></tr>
-    <tr><td>Full E2E output</td><td><code>/tmp/smtp-proxy-e2e-report/e2e-output.log</code></td></tr>
-    <tr><td>Kubernetes status</td><td><code>/tmp/smtp-proxy-e2e-report/k8s-status.txt</code></td></tr>
-    <tr><td>management-api crash log</td><td><code>/tmp/smtp-proxy-e2e-report/management-api-crash.log</code></td></tr>
-    <tr><td>quarantine-service log</td><td><code>/tmp/smtp-proxy-e2e-report/quarantine-service.log</code></td></tr>
-    <tr><td>smtp-proxy log</td><td><code>/tmp/smtp-proxy-e2e-report/smtp-proxy.log</code></td></tr>
-  </table>
+NAME                                            DESIRED   CURRENT   READY   AGE     CONTAINERS              IMAGES                                                                                 SELECTOR
+replicaset.apps/ai-gateway-554fbfc94b           1         1         1       2m17s   ai-gateway              ai-gateway:local                                                                       app=ai-gateway,pod-template-hash=554fbfc94b
+replicaset.apps/ai-gateway-7d756bcdbf           0         0         0       2m18s   ai-gateway              ai-gateway:local                                                                       app=ai-gateway,pod-template-hash=7d756bcdbf
+replicaset.apps/clamav-87f455b46                1         1         1       4m40s   clamav,tls              clamav/clamav:1.4,ghostunnel/ghostunnel:v1.11.5-distroless                             app=clamav,pod-template-hash=87f455b46
+replicaset.apps/mailhog-6df5f6d754              1         1         1       4m40s   mailhog                 mailhog/mailhog:v1.0.1                                                                 app=mailhog,pod-template-hash=6df5f6d754
+replicaset.apps/management-api-55597cf98f       0         0         0       2m18s   management-api          management-api:local                                                                   app=management-api,pod-template-hash=55597cf98f
+replicaset.apps/management-api-7b5f44b9cb       1         1         1       2m17s   management-api          management-api:local                                                                   app=management-api,pod-template-hash=7b5f44b9cb
+replicaset.apps/mock-oidc-5cbd7d8f7b            1         1         1       4m39s   mock-oidc               ghcr.io/navikt/mock-oauth2-server:2.1.10                                               app=mock-oidc,pod-template-hash=5cbd7d8f7b
+replicaset.apps/postgres-7cbff5488b             1         1         1       4m41s   postgres                postgres:16-alpine                                                                     app=postgres,pod-template-hash=7cbff5488b
+replicaset.apps/presidio-analyzer-6c7b8f4fd8    1         1         1       4m40s   presidio-analyzer,tls   mcr.microsoft.com/presidio-analyzer:2.2.362,ghostunnel/ghostunnel:v1.11.5-distroless   app=presidio-analyzer,pod-template-hash=6c7b8f4fd8
+replicaset.apps/quarantine-service-7b79cccf57   1         1         1       2m17s   quarantine-service      quarantine-service:local                                                               app=quarantine-service,pod-template-hash=7b79cccf57
+replicaset.apps/quarantine-service-7cd68447c6   0         0         0       2m18s   quarantine-service      quarantine-service:local                                                               app=quarantine-service,pod-template-hash=7cd68447c6
+replicaset.apps/s3-6f74489794                   1         1         1       4m41s   s3                      localstack/localstack:3.4                                                              app=s3,pod-template-hash=6f74489794
+replicaset.apps/smtp-proxy-5b6598b7ff           0         0         0       2m18s   smtp-proxy              smtp-proxy:local                                                                       app=smtp-proxy,pod-template-hash=5b6598b7ff
+replicaset.apps/smtp-proxy-7cb9f66b98           1         1         1       2m17s   smtp-proxy              smtp-proxy:local                                                                       app=smtp-proxy,pod-template-hash=7cb9f66b98</pre>
+
+  <h2>management-api Logs</h2>
+  <pre>Defaulted container &quot;management-api&quot; out of: management-api, wait-for-postgres (init)
+19:48:46.732 [main] INFO com.smtpproxy.common.tls.InternalTrust -- TLS: trusting the internal CA in /etc/internal-tls/ca.crt in addition to the system CAs
+
+  .   ____          _            __ _ _
+ /\\ / ___&#39;_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | &#39;_ | &#39;_| | &#39;_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  &#39;  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v3.4.4)
+
+2026-12-10T19:48:49.835Z  INFO 1 --- [management-api] [           main] c.s.management.ManagementApiApplication  : Starting ManagementApiApplication using Java 25.0.5.1 with PID 1 (/app/management-api.jar started by mgmt in /app)
+2026-12-10T19:48:49.840Z  INFO 1 --- [management-api] [           main] c.s.management.ManagementApiApplication  : No active profile set, falling back to 1 default profile: &quot;default&quot;
+2026-12-10T19:48:52.180Z  INFO 1 --- [management-api] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-10T19:48:52.297Z  INFO 1 --- [management-api] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 100 ms. Found 8 JPA repository interfaces.
+2026-12-10T19:48:54.590Z  INFO 1 --- [management-api] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (https)
+2026-12-10T19:48:54.618Z  INFO 1 --- [management-api] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-10T19:48:54.618Z  INFO 1 --- [management-api] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.39]
+2026-12-10T19:48:54.663Z  INFO 1 --- [management-api] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-10T19:48:54.663Z  INFO 1 --- [management-api] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 4771 ms
+2026-12-10T19:48:55.583Z  INFO 1 --- [management-api] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-10T19:48:55.658Z  INFO 1 --- [management-api] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.11.Final
+2026-12-10T19:48:55.707Z  INFO 1 --- [management-api] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-10T19:48:56.071Z  INFO 1 --- [management-api] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-10T19:48:56.094Z  INFO 1 --- [management-api] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-10T19:48:56.559Z  INFO 1 --- [management-api] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@29e3c28
+2026-12-10T19:48:56.562Z  INFO 1 --- [management-api] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-10T19:48:56.639Z  INFO 1 --- [management-api] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [undefined/unknown]
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-10T19:48:57.934Z  INFO 1 --- [management-api] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set &#39;hibernate.transaction.jta.platform&#39; to enable JTA platform integration)
+2026-12-10T19:48:57.938Z  INFO 1 --- [management-api] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit &#39;default&#39;
+2026-12-10T19:48:58.578Z  INFO 1 --- [management-api] [           main] o.s.d.j.r.query.QueryEnhancerFactory     : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-10T19:49:00.186Z  INFO 1 --- [management-api] [           main] c.s.management.security.PortalJwtConfig  : portal logins enabled: issuer=http://localhost:18090/default audiences=[portal-e2e]
+2026-12-10T19:49:01.194Z  INFO 1 --- [management-api] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 3 endpoints beneath base path &#39;/actuator&#39;
+2026-12-10T19:49:02.499Z  INFO 1 --- [management-api] [           main] o.a.t.util.net.NioEndpoint.certificate   : Connector [https-jsse-nio-8080], TLS virtual host [_default_], certificate type [UNDEFINED] configured from keystore [/app/.keystore] using alias [tomcat] with trust store [null]
+2026-12-10T19:49:02.508Z  INFO 1 --- [management-api] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (https) with context path &#39;/&#39;
+2026-12-10T19:49:02.555Z  INFO 1 --- [management-api] [           main] c.s.management.ManagementApiApplication  : Started ManagementApiApplication in 14.49 seconds (process running for 18.094)
+2026-12-10T19:49:02.773Z  INFO 1 --- [management-api] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/management_api?sslmode=verify-full&amp;sslrootcert=/etc/internal-tls/ca.crt (PostgreSQL 16.16)
+2026-12-10T19:49:02.879Z  INFO 1 --- [management-api] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table &quot;public&quot;.&quot;flyway_schema_history&quot; does not exist yet
+2026-12-10T19:49:02.882Z  INFO 1 --- [management-api] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.020s)
+2026-12-10T19:49:03.732Z  INFO 1 --- [management-api] [omcat-handler-3] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet &#39;dispatcherServlet&#39;
+2026-12-10T19:49:03.732Z  INFO 1 --- [management-api] [omcat-handler-3] o.s.web.servlet.DispatcherServlet        : Initializing Servlet &#39;dispatcherServlet&#39;
+2026-12-10T19:49:03.734Z  INFO 1 --- [management-api] [omcat-handler-3] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2026-12-10T19:49:03.914Z  INFO 1 --- [management-api] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema &quot;public&quot;: 4
+2026-12-10T19:49:03.915Z  INFO 1 --- [management-api] [           main] o.f.core.internal.command.DbMigrate      : Schema &quot;public&quot; is up to date. No migration necessary.
+2026-12-10T19:49:03.919Z  INFO 1 --- [management-api] [           main] c.s.m.multitenancy.SharedFlywayMigrator  : shared schema migrated: 0 migration(s) applied
+2026-12-10T19:49:03.922Z  INFO 1 --- [management-api] [           main] c.s.m.m.MultiTenantFlywayMigrator        : migrating 0 tenant schema(s)
+2026-12-10T19:49:14.340Z  INFO 1 --- [management-api] [mcat-handler-34] c.s.m.m.TenantProvisioningService        : provisioning tenant customerId=e2e_mgmt_1796931758
+2026-12-10T19:49:14.376Z  INFO 1 --- [management-api] [mcat-handler-34] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/management_api?sslmode=verify-full&amp;sslrootcert=/etc/internal-tls/ca.crt (PostgreSQL 16.16)
+2026-12-10T19:49:14.390Z  INFO 1 --- [management-api] [mcat-handler-34] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table &quot;tenant_e2e_mgmt_1796931758&quot;.&quot;flyway_schema_history&quot; does not exist yet
+2026-12-10T19:49:14.392Z  INFO 1 --- [management-api] [mcat-handler-34] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.006s)
+2026-12-10T19:49:14.412Z  INFO 1 --- [management-api] [mcat-handler-34] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table &quot;tenant_e2e_mgmt_1796931758&quot;.&quot;flyway_schema_history&quot; ...
+2026-12-10T19:49:14.568Z  INFO 1 --- [management-api] [mcat-handler-34] o.f.core.internal.command.DbMigrate      : Current version of schema &quot;tenant_e2e_mgmt_1796931758&quot;: &lt;&lt; Empty Schema &gt;&gt;
+2026-12-10T19:49:14.579Z  INFO 1 --- [management-api] [mcat-handler-34] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_mgmt_1796931758&quot; to version &quot;1 - customer policies&quot;
+2026-12-10T19:49:14.760Z  INFO 1 --- [management-api] [mcat-handler-34] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_mgmt_1796931758&quot; to version &quot;2 - customer policy versions&quot;
+2026-12-10T19:49:14.794Z  INFO 1 --- [management-api] [mcat-handler-34] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_mgmt_1796931758&quot; to version &quot;3 - smtp users&quot;
+2026-12-10T19:49:14.897Z  INFO 1 --- [management-api] [mcat-handler-34] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_mgmt_1796931758&quot; to version &quot;4 - policy version audit&quot;
+2026-12-10T19:49:14.921Z  INFO 1 --- [management-api] [mcat-handler-34] o.f.core.internal.command.DbMigrate      : Successfully applied 4 migrations to schema &quot;tenant_e2e_mgmt_1796931758&quot;, now at version v4 (execution time 00:00.126s)
+2026-12-10T19:49:14.926Z  INFO 1 --- [management-api] [mcat-handler-34] c.s.m.multitenancy.TenantSchemaService   : provisioned tenant schema=tenant_e2e_mgmt_1796931758 for customer=e2e_mgmt_1796931758</pre>
+
+  <h2>management-api Previous Logs</h2>
+  <pre>Defaulted container &quot;management-api&quot; out of: management-api, wait-for-postgres (init)
+Error from server (BadRequest): previous terminated container &quot;management-api&quot; in pod &quot;management-api-7b5f44b9cb-qwrnd&quot; not found</pre>
+
+  <h2>smtp-proxy Logs</h2>
+  <pre>{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:21.641357911Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Quarantined via API id=431a51f0-5e20-4827-a2c6-dfc3c8c8c4aa rule=quarantine-pii bytes=423&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.HttpQuarantineStore&quot;,&quot;thread_name&quot;:&quot;virtual-85&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:21.643897756Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Relaying message from postmaster@smtp-proxy.local to 1 recipients via mailhog:1025 tls=NONE&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.common.relay.SmtpRelayClient&quot;,&quot;thread_name&quot;:&quot;quarantine-notify&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:21.69209265Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Relayed message from postmaster@smtp-proxy.local (size 869B) to 1 recipients via mailhog:1025 tls=none kex=none&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.common.relay.SmtpRelayClient&quot;,&quot;thread_name&quot;:&quot;quarantine-notify&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:21.692854145Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Quarantine notification sent to admin@example.com for id=431a51f0-5e20-4827-a2c6-dfc3c8c8c4aa&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.policy.QuarantineNotifier&quot;,&quot;thread_name&quot;:&quot;quarantine-notify&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:22.508577397Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /127.0.0.1:41752&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-6&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:22.516167534Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;EHLO from injection.local&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-6&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:22.519617771Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;MAIL FROM envelope violation: Envelope parameters contain CR/LF/NUL or control characters — possible SMTP injection attempt&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-6&quot;,&quot;level&quot;:&quot;WARN&quot;,&quot;level_value&quot;:30000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.563757393Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /127.0.0.1:41754&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-7&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.570496973Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;EHLO from e2e.local&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-7&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.576904111Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] DATA from /127.0.0.1:41754 id=38d453b4a32aa4bd&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-7&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.580872802Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Starting scan with 3 engines&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-92&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.583014028Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] ClamAV scan failed: Connection refused (connect failed)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ClamAvScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-93&quot;,&quot;level&quot;:&quot;ERROR&quot;,&quot;level_value&quot;:40000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.585390919Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: part 1 file=null declared=text/plain detected=text/plain&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-95&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.585734087Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: 1 part(s) clean&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-95&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.629813673Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Presidio: detected 3 PII entities (maxConf=1.0)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.PresidioScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-94&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.631186877Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Scan complete in 49ms: 1 clean, 2 detections&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-92&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.631733499Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Policy decision=ALLOW rule=&lt;none&gt; from=sender@example.com&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-92&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:24.633920839Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Deferring message from sender@example.com: not fully scanned (clamav: Scan engine error: Connection refused (connect failed))&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-92&quot;,&quot;level&quot;:&quot;WARN&quot;,&quot;level_value&quot;:30000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.085948952Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /127.0.0.1:44082&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-8&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.093774098Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;EHLO from e2e.local&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-8&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.102429438Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] DATA from /127.0.0.1:44082 id=ec38abbbf6baf008&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-8&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.105287345Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Starting scan with 3 engines&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-97&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.107058884Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] ClamAV scan failed: Connection refused (connect failed)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ClamAvScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-98&quot;,&quot;level&quot;:&quot;ERROR&quot;,&quot;level_value&quot;:40000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.110221755Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: part 1 file=null declared=text/plain detected=text/plain&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-100&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.11058387Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: 1 part(s) clean&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-100&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.161413303Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Presidio: detected 3 PII entities (maxConf=1.0)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.PresidioScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-99&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.162448101Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Scan complete in 56ms: 1 clean, 2 detections&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-97&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.162794464Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Policy decision=ALLOW rule=&lt;none&gt; from=sender@example.com&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-97&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:28.163000428Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Deferring message from sender@example.com: not fully scanned (clamav: Scan engine error: Connection refused (connect failed))&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-97&quot;,&quot;level&quot;:&quot;WARN&quot;,&quot;level_value&quot;:30000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.340680056Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /127.0.0.1:41388&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-9&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.344933241Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;EHLO from e2e.local&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-9&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.347826848Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] DATA from /127.0.0.1:41388 id=2925b9dead568489&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-9&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.349804247Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Starting scan with 3 engines&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-102&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.350348007Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] ClamAV scan failed: Connection refused (connect failed)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ClamAvScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-103&quot;,&quot;level&quot;:&quot;ERROR&quot;,&quot;level_value&quot;:40000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.35313283Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: part 1 file=null declared=text/plain detected=text/plain&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-105&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.353749627Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: 1 part(s) clean&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-105&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.374895964Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Presidio: detected 3 PII entities (maxConf=1.0)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.PresidioScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-104&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.375341865Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Scan complete in 25ms: 1 clean, 2 detections&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-102&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.375503558Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Policy decision=ALLOW rule=&lt;none&gt; from=sender@example.com&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-102&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.375613026Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Deferring message from sender@example.com: not fully scanned (clamav: Scan engine error: Connection refused (connect failed))&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-102&quot;,&quot;level&quot;:&quot;WARN&quot;,&quot;level_value&quot;:30000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:43.587120141Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /10.244.0.1:32968&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-10&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.643866994Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /127.0.0.1:53142&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-11&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.648712044Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;EHLO from e2e.local&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-11&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.653771851Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] DATA from /127.0.0.1:53142 id=164bab2b8a80d7cf&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-11&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.656977112Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Starting scan with 3 engines&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-108&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.659649847Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] ClamAV scan failed: Connection refused (connect failed)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ClamAvScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-109&quot;,&quot;level&quot;:&quot;ERROR&quot;,&quot;level_value&quot;:40000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.662311111Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: part 1 file=null declared=text/plain detected=text/plain&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-111&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.66307389Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: 1 part(s) clean&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-111&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.697026051Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Presidio: detected 3 PII entities (maxConf=1.0)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.PresidioScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-110&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.698129722Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Scan complete in 40ms: 1 clean, 2 detections&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-108&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.698979892Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Policy decision=ALLOW rule=&lt;none&gt; from=sender@example.com&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-108&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:49:58.699336546Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Deferring message from sender@example.com: not fully scanned (clamav: Scan engine error: Connection refused (connect failed))&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-108&quot;,&quot;level&quot;:&quot;WARN&quot;,&quot;level_value&quot;:30000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:03.587570606Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /10.244.0.1:57022&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-12&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.050361103Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /127.0.0.1:48192&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-13&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.056962454Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;EHLO from e2e.local&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-13&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.062539714Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] DATA from /127.0.0.1:48192 id=22b95bbc02d1d410&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-13&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.065754273Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Starting scan with 3 engines&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-114&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.06736127Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] ClamAV scan failed: Connection refused (connect failed)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ClamAvScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-115&quot;,&quot;level&quot;:&quot;ERROR&quot;,&quot;level_value&quot;:40000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.070223606Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: part 1 file=null declared=text/plain detected=text/plain&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-117&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.070534769Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: 1 part(s) clean&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-117&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.10484435Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Presidio: detected 3 PII entities (maxConf=1.0)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.PresidioScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-116&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.105702326Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Scan complete in 39ms: 1 clean, 2 detections&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-114&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.10605745Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Policy decision=ALLOW rule=&lt;none&gt; from=sender@example.com&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-114&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:14.106276554Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Deferring message from sender@example.com: not fully scanned (clamav: Scan engine error: Connection refused (connect failed))&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-114&quot;,&quot;level&quot;:&quot;WARN&quot;,&quot;level_value&quot;:30000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:23.58843539Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /10.244.0.1:52452&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-14&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.389039566Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /127.0.0.1:39228&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-15&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.393667396Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;EHLO from e2e.local&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-15&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.397913058Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] DATA from /127.0.0.1:39228 id=9ed84c8c076083a5&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-15&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.40143915Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Starting scan with 3 engines&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-120&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.404156222Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] ClamAV scan failed: Connection refused (connect failed)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ClamAvScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-121&quot;,&quot;level&quot;:&quot;ERROR&quot;,&quot;level_value&quot;:40000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.417981636Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: part 1 file=null declared=text/plain detected=text/plain&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-123&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.418870244Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: 1 part(s) clean&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-123&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.464069784Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Presidio: detected 3 PII entities (maxConf=1.0)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.PresidioScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-122&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.465245993Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Scan complete in 63ms: 1 clean, 2 detections&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-120&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.466122275Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Policy decision=ALLOW rule=&lt;none&gt; from=sender@example.com&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-120&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:29.466492363Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Deferring message from sender@example.com: not fully scanned (clamav: Scan engine error: Connection refused (connect failed))&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-120&quot;,&quot;level&quot;:&quot;WARN&quot;,&quot;level_value&quot;:30000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:43.587319832Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /10.244.0.1:33768&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-16&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.745744989Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /127.0.0.1:57028&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-1&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.747042013Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;EHLO from e2e.local&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-1&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.752352426Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] DATA from /127.0.0.1:57028 id=e02bdb1f83021c62&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-1&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.756752764Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Starting scan with 3 engines&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-125&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.758322005Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] ClamAV scan failed: Connection refused (connect failed)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ClamAvScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-126&quot;,&quot;level&quot;:&quot;ERROR&quot;,&quot;level_value&quot;:40000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.760410509Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: part 1 file=null declared=text/plain detected=text/plain&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-128&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.76067786Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: 1 part(s) clean&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-128&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.795305768Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Presidio: detected 3 PII entities (maxConf=1.0)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.PresidioScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-127&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.796760941Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Scan complete in 39ms: 1 clean, 2 detections&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-125&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.797308356Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Policy decision=ALLOW rule=&lt;none&gt; from=sender@example.com&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-125&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:50:44.797504816Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Deferring message from sender@example.com: not fully scanned (clamav: Scan engine error: Connection refused (connect failed))&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-125&quot;,&quot;level&quot;:&quot;WARN&quot;,&quot;level_value&quot;:30000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.107606999Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;Connection from /127.0.0.1:37892&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-2&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.110061496Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;EHLO from e2e.local&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-2&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.117354452Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] DATA from /127.0.0.1:37892 id=73298f1b9f71f1ec&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;smtp-worker-3-2&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.119997248Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Starting scan with 3 engines&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-129&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.123189949Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: part 1 file=null declared=text/plain detected=text/plain&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-132&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.12359586Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Tika: 1 part(s) clean&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.TikaScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-132&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.162308791Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Presidio: detected 3 PII entities (maxConf=1.0)&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.PresidioScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-131&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.200587386Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] ClamAV: clean&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ClamAvScanEngine&quot;,&quot;thread_name&quot;:&quot;virtual-130&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.201790281Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Scan complete in 81ms: 2 clean, 1 detections&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.scan.ScanOrchestrator&quot;,&quot;thread_name&quot;:&quot;virtual-129&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.202608291Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Policy decision=ALLOW rule=&lt;none&gt; from=sender@example.com&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.proxy.SmtpServerSessionHandler&quot;,&quot;thread_name&quot;:&quot;virtual-129&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.202834564Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Relaying message from sender@example.com to 1 recipients via mailhog:1025 tls=NONE&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.common.relay.SmtpRelayClient&quot;,&quot;thread_name&quot;:&quot;virtual-129&quot;,&quot;level&quot;:&quot;DEBUG&quot;,&quot;level_value&quot;:10000,&quot;service&quot;:&quot;smtp-proxy&quot;}
+{&quot;@timestamp&quot;:&quot;2026-12-10T19:51:00.251049476Z&quot;,&quot;@version&quot;:&quot;1&quot;,&quot;message&quot;:&quot;[e2e_customer] Relayed message from sender@example.com (size 463B) to 1 recipients via mailhog:1025 tls=none kex=none&quot;,&quot;logger_name&quot;:&quot;com.smtpproxy.common.relay.SmtpRelayClient&quot;,&quot;thread_name&quot;:&quot;virtual-129&quot;,&quot;level&quot;:&quot;INFO&quot;,&quot;level_value&quot;:20000,&quot;service&quot;:&quot;smtp-proxy&quot;}</pre>
+
+  <h2>quarantine-service Logs</h2>
+  <pre> \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  &#39;  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v3.4.4)
+
+2026-12-10T19:48:49.600Z  INFO 1 --- [quarantine-service] [           main] c.s.q.QuarantineServiceApplication       : Starting QuarantineServiceApplication using Java 25.0.5.1 with PID 1 (/app/quarantine-service.jar started by quar in /app)
+2026-12-10T19:48:49.602Z  INFO 1 --- [quarantine-service] [           main] c.s.q.QuarantineServiceApplication       : No active profile set, falling back to 1 default profile: &quot;default&quot;
+2026-12-10T19:48:51.942Z  INFO 1 --- [quarantine-service] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-10T19:48:52.055Z  INFO 1 --- [quarantine-service] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 101 ms. Found 1 JPA repository interface.
+2026-12-10T19:48:54.037Z  INFO 1 --- [quarantine-service] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8081 (https)
+2026-12-10T19:48:54.145Z  INFO 1 --- [quarantine-service] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-10T19:48:54.147Z  INFO 1 --- [quarantine-service] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.39]
+2026-12-10T19:48:54.207Z  INFO 1 --- [quarantine-service] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-10T19:48:54.208Z  INFO 1 --- [quarantine-service] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 4471 ms
+Standard Commons Logging discovery in action with spring-jcl: please remove commons-logging.jar from classpath in order to avoid potential conflicts
+2026-12-10T19:48:55.260Z  INFO 1 --- [quarantine-service] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-10T19:48:55.351Z  INFO 1 --- [quarantine-service] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.11.Final
+2026-12-10T19:48:55.402Z  INFO 1 --- [quarantine-service] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-10T19:48:55.919Z  INFO 1 --- [quarantine-service] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-10T19:48:55.946Z  INFO 1 --- [quarantine-service] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-10T19:48:56.361Z  INFO 1 --- [quarantine-service] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@3ca3eba2
+2026-12-10T19:48:56.362Z  INFO 1 --- [quarantine-service] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-10T19:48:56.493Z  INFO 1 --- [quarantine-service] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [undefined/unknown]
+	Database driver: undefined/unknown
+	Database version: 16.16
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-10T19:48:57.511Z  INFO 1 --- [quarantine-service] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set &#39;hibernate.transaction.jta.platform&#39; to enable JTA platform integration)
+2026-12-10T19:48:57.514Z  INFO 1 --- [quarantine-service] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit &#39;default&#39;
+2026-12-10T19:48:58.085Z  INFO 1 --- [quarantine-service] [           main] o.s.d.j.r.query.QueryEnhancerFactory     : Hibernate is in classpath; If applicable, HQL parser will be used.
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::allocateMemory has been called by io.netty.util.internal.PlatformDependent0$2 (jar:nested:/app/quarantine-service.jar/!BOOT-INF/lib/netty-common-4.1.119.Final.jar!/)
+WARNING: Please consider reporting this to the maintainers of class io.netty.util.internal.PlatformDependent0$2
+WARNING: sun.misc.Unsafe::allocateMemory will be removed in a future release
+2026-12-10T19:49:00.006Z  INFO 1 --- [quarantine-service] [           main] c.s.quarantine.config.RelayConfig        : Release routing: tenant policy from https://management-api:8080, fallback mailhog:1025
+2026-12-10T19:49:00.164Z  WARN 1 --- [quarantine-service] [           main] .s.s.UserDetailsServiceAutoConfiguration : 
+
+Using generated security password: [REDACTED]
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2026-12-10T19:49:00.197Z  INFO 1 --- [quarantine-service] [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-12-10T19:49:01.017Z  INFO 1 --- [quarantine-service] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 2 endpoints beneath base path &#39;/actuator&#39;
+2026-12-10T19:49:02.383Z  INFO 1 --- [quarantine-service] [           main] o.a.t.util.net.NioEndpoint.certificate   : Connector [https-jsse-nio-8081], TLS virtual host [_default_], certificate type [UNDEFINED] configured from keystore [/app/.keystore] using alias [tomcat] with trust store [null]
+2026-12-10T19:49:02.396Z  INFO 1 --- [quarantine-service] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8081 (https) with context path &#39;/&#39;
+2026-12-10T19:49:02.446Z  INFO 1 --- [quarantine-service] [           main] c.s.q.QuarantineServiceApplication       : Started QuarantineServiceApplication in 14.83 seconds (process running for 17.967)
+2026-12-10T19:49:02.573Z  INFO 1 --- [quarantine-service] [           main] c.s.q.m.MultiTenantFlywayMigrator        : migrating 0 tenant schema(s)
+2026-12-10T19:49:03.635Z  INFO 1 --- [quarantine-service] [omcat-handler-3] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet &#39;dispatcherServlet&#39;
+2026-12-10T19:49:03.635Z  INFO 1 --- [quarantine-service] [omcat-handler-3] o.s.web.servlet.DispatcherServlet        : Initializing Servlet &#39;dispatcherServlet&#39;
+2026-12-10T19:49:03.637Z  INFO 1 --- [quarantine-service] [omcat-handler-3] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2026-12-10T19:49:12.538Z  INFO 1 --- [quarantine-service] [mcat-handler-18] c.s.q.multitenancy.TenantSchemaService   : dropped tenant schema=tenant_e2e_customer for customer=e2e_customer
+2026-12-10T19:49:12.538Z  INFO 1 --- [quarantine-service] [mcat-handler-18] c.s.q.m.TenantAdminController            : deprovisioned tenant customerId=e2e_customer
+2026-12-10T19:49:12.583Z  INFO 1 --- [quarantine-service] [mcat-handler-24] c.s.q.multitenancy.TenantSchemaService   : dropped tenant schema=tenant_other_customer for customer=other_customer
+2026-12-10T19:49:12.584Z  INFO 1 --- [quarantine-service] [mcat-handler-24] c.s.q.m.TenantAdminController            : deprovisioned tenant customerId=other_customer
+2026-12-10T19:49:12.876Z  INFO 1 --- [quarantine-service] [mcat-handler-30] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/quarantine?sslmode=verify-full&amp;sslrootcert=/etc/internal-tls/ca.crt (PostgreSQL 16.16)
+2026-12-10T19:49:12.951Z  INFO 1 --- [quarantine-service] [mcat-handler-30] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table &quot;tenant_e2e_customer&quot;.&quot;flyway_schema_history&quot; does not exist yet
+2026-12-10T19:49:12.956Z  INFO 1 --- [quarantine-service] [mcat-handler-30] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.041s)
+2026-12-10T19:49:12.981Z  INFO 1 --- [quarantine-service] [mcat-handler-30] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table &quot;tenant_e2e_customer&quot;.&quot;flyway_schema_history&quot; ...
+2026-12-10T19:49:13.061Z  INFO 1 --- [quarantine-service] [mcat-handler-30] o.f.core.internal.command.DbMigrate      : Current version of schema &quot;tenant_e2e_customer&quot;: &lt;&lt; Empty Schema &gt;&gt;
+2026-12-10T19:49:13.073Z  INFO 1 --- [quarantine-service] [mcat-handler-30] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_customer&quot; to version &quot;1 - quarantine messages&quot;
+2026-12-10T19:49:13.217Z  INFO 1 --- [quarantine-service] [mcat-handler-30] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_customer&quot; to version &quot;2 - quarantine direction&quot;
+2026-12-10T19:49:13.262Z  INFO 1 --- [quarantine-service] [mcat-handler-30] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_customer&quot; to version &quot;3 - quarantine paging index&quot;
+2026-12-10T19:49:13.297Z  INFO 1 --- [quarantine-service] [mcat-handler-30] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_customer&quot; to version &quot;4 - quarantine received tls&quot;
+2026-12-10T19:49:13.353Z  INFO 1 --- [quarantine-service] [mcat-handler-30] o.f.core.internal.command.DbMigrate      : Successfully applied 4 migrations to schema &quot;tenant_e2e_customer&quot;, now at version v4 (execution time 00:00.101s)
+2026-12-10T19:49:13.359Z  INFO 1 --- [quarantine-service] [mcat-handler-30] c.s.q.multitenancy.TenantSchemaService   : provisioned tenant schema=tenant_e2e_customer for customer=e2e_customer
+2026-12-10T19:49:13.360Z  INFO 1 --- [quarantine-service] [mcat-handler-30] c.s.q.m.TenantAdminController            : provisioned tenant customerId=e2e_customer
+2026-12-10T19:49:13.457Z  INFO 1 --- [quarantine-service] [mcat-handler-36] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/quarantine?sslmode=verify-full&amp;sslrootcert=/etc/internal-tls/ca.crt (PostgreSQL 16.16)
+2026-12-10T19:49:13.474Z  INFO 1 --- [quarantine-service] [mcat-handler-36] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table &quot;tenant_other_customer&quot;.&quot;flyway_schema_history&quot; does not exist yet
+2026-12-10T19:49:13.476Z  INFO 1 --- [quarantine-service] [mcat-handler-36] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.008s)
+2026-12-10T19:49:13.485Z  INFO 1 --- [quarantine-service] [mcat-handler-36] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table &quot;tenant_other_customer&quot;.&quot;flyway_schema_history&quot; ...
+2026-12-10T19:49:13.605Z  INFO 1 --- [quarantine-service] [mcat-handler-36] o.f.core.internal.command.DbMigrate      : Current version of schema &quot;tenant_other_customer&quot;: &lt;&lt; Empty Schema &gt;&gt;
+2026-12-10T19:49:13.610Z  INFO 1 --- [quarantine-service] [mcat-handler-36] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_other_customer&quot; to version &quot;1 - quarantine messages&quot;
+2026-12-10T19:49:13.695Z  INFO 1 --- [quarantine-service] [mcat-handler-36] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_other_customer&quot; to version &quot;2 - quarantine direction&quot;
+2026-12-10T19:49:13.723Z  INFO 1 --- [quarantine-service] [mcat-handler-36] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_other_customer&quot; to version &quot;3 - quarantine paging index&quot;
+2026-12-10T19:49:13.744Z  INFO 1 --- [quarantine-service] [mcat-handler-36] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_other_customer&quot; to version &quot;4 - quarantine received tls&quot;
+2026-12-10T19:49:13.772Z  INFO 1 --- [quarantine-service] [mcat-handler-36] o.f.core.internal.command.DbMigrate      : Successfully applied 4 migrations to schema &quot;tenant_other_customer&quot;, now at version v4 (execution time 00:00.092s)
+2026-12-10T19:49:13.775Z  INFO 1 --- [quarantine-service] [mcat-handler-36] c.s.q.multitenancy.TenantSchemaService   : provisioned tenant schema=tenant_other_customer for customer=other_customer
+2026-12-10T19:49:13.775Z  INFO 1 --- [quarantine-service] [mcat-handler-36] c.s.q.m.TenantAdminController            : provisioned tenant customerId=other_customer
+2026-12-10T19:49:15.210Z  INFO 1 --- [quarantine-service] [mcat-handler-48] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://postgres:5432/quarantine?sslmode=verify-full&amp;sslrootcert=/etc/internal-tls/ca.crt (PostgreSQL 16.16)
+2026-12-10T19:49:15.226Z  INFO 1 --- [quarantine-service] [mcat-handler-48] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table &quot;tenant_e2e_mgmt_1796931758&quot;.&quot;flyway_schema_history&quot; does not exist yet
+2026-12-10T19:49:15.229Z  INFO 1 --- [quarantine-service] [mcat-handler-48] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.008s)
+2026-12-10T19:49:15.239Z  INFO 1 --- [quarantine-service] [mcat-handler-48] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table &quot;tenant_e2e_mgmt_1796931758&quot;.&quot;flyway_schema_history&quot; ...
+2026-12-10T19:49:15.371Z  INFO 1 --- [quarantine-service] [mcat-handler-48] o.f.core.internal.command.DbMigrate      : Current version of schema &quot;tenant_e2e_mgmt_1796931758&quot;: &lt;&lt; Empty Schema &gt;&gt;
+2026-12-10T19:49:15.375Z  INFO 1 --- [quarantine-service] [mcat-handler-48] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_mgmt_1796931758&quot; to version &quot;1 - quarantine messages&quot;
+2026-12-10T19:49:15.455Z  INFO 1 --- [quarantine-service] [mcat-handler-48] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_mgmt_1796931758&quot; to version &quot;2 - quarantine direction&quot;
+2026-12-10T19:49:15.482Z  INFO 1 --- [quarantine-service] [mcat-handler-48] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_mgmt_1796931758&quot; to version &quot;3 - quarantine paging index&quot;
+2026-12-10T19:49:15.500Z  INFO 1 --- [quarantine-service] [mcat-handler-48] o.f.core.internal.command.DbMigrate      : Migrating schema &quot;tenant_e2e_mgmt_1796931758&quot; to version &quot;4 - quarantine received tls&quot;
+2026-12-10T19:49:15.524Z  INFO 1 --- [quarantine-service] [mcat-handler-48] o.f.core.internal.command.DbMigrate      : Successfully applied 4 migrations to schema &quot;tenant_e2e_mgmt_1796931758&quot;, now at version v4 (execution time 00:00.081s)
+2026-12-10T19:49:15.526Z  INFO 1 --- [quarantine-service] [mcat-handler-48] c.s.q.multitenancy.TenantSchemaService   : provisioned tenant schema=tenant_e2e_mgmt_1796931758 for customer=e2e_mgmt_1796931758
+2026-12-10T19:49:15.526Z  INFO 1 --- [quarantine-service] [mcat-handler-48] c.s.q.m.TenantAdminController            : provisioned tenant customerId=e2e_mgmt_1796931758
+2026-12-10T19:49:21.198Z  INFO 1 --- [quarantine-service] [mcat-handler-70] c.s.quarantine.api.QuarantineController  : [e2e_customer] Quarantined message id=cc612491-a102-4793-a21a-3830b5fd7352 rule=quarantine-pii bytes=440
+2026-12-10T19:49:21.634Z  INFO 1 --- [quarantine-service] [mcat-handler-83] c.s.quarantine.api.QuarantineController  : [e2e_customer] Quarantined message id=431a51f0-5e20-4827-a2c6-dfc3c8c8c4aa rule=quarantine-pii bytes=423
+2026-12-10T19:49:22.001Z  WARN 1 --- [quarantine-service] [cat-handler-123] c.s.q.release.ReleaseRelayResolver       : [e2e_customer] No policy in the management API; releasing via QUARANTINE_RELAY_* settings
+2026-12-10T19:49:22.002Z  INFO 1 --- [quarantine-service] [cat-handler-123] c.s.q.release.ReleaseRelayResolver       : [e2e_customer] Release INBOUND via mailhog:1025 tls=NONE
+2026-12-10T19:49:22.164Z  INFO 1 --- [quarantine-service] [cat-handler-123] c.s.common.relay.SmtpRelayClient         : [e2e_customer] Relayed message from sender@example.com (size 423B) to 1 recipients via mailhog:1025 tls=none kex=none
+2026-12-10T19:49:22.165Z  INFO 1 --- [quarantine-service] [cat-handler-123] c.s.quarantine.api.QuarantineController  : [e2e_customer] Released message id=431a51f0-5e20-4827-a2c6-dfc3c8c8c4aa to 1 recipients</pre>
 </body>
 </html>

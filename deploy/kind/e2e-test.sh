@@ -124,7 +124,10 @@ capture_file_tail_html() {
   local file="$1"
   local lines="${2:-80}"
   if [[ -s "$file" ]]; then
-    tail -n "$lines" "$file" | html_escape
+    # Spring Boot logs its generated default password at startup: keep it out of the report.
+    tail -n "$lines" "$file" \
+      | sed -E 's/(generated security password: )[0-9a-fA-F-]+/\1[REDACTED]/' \
+      | html_escape
   else
     printf 'No data captured.'
   fi
