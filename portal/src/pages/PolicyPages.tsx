@@ -15,7 +15,7 @@ export function PolicyPage() {
       key={customerId}
       customerId={customerId}
       title="Policy"
-      sections={['scanning', 'rules', 'relay', 'quarantine', 'domains', 'limits', 'webhook']}
+      sections={['scanning', 'ai', 'rules', 'relay', 'quarantine', 'domains', 'limits', 'webhook']}
       showRaw
     />
   );

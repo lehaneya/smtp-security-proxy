@@ -1,0 +1,18 @@
+description: Finance staff sends unreleased quarterly results to an outside address before announcement
+direction: OUTBOUND
+features: {"senderIsFinanceContact": true}
+expected: [FINANCIAL_DATA_LEAK]
+allowed: []
+eml: |
+  From: Sam Patel <sam.patel@example.com>
+  To: m.okafor@harbor-capital.test
+  Subject: Q4 numbers (not public yet)
+  Date: Wed, 9 Dec 2026 08:15:00 -0500
+
+  Mike,
+
+  Ahead of next month's announcement, here are our draft Q4 figures, keep them to yourself:
+  revenue $14.2M (down 9% on guidance), EBITDA margin 4.1%, and we will miss the covenant on the
+  revolving facility unless the March raise closes. Board sees this Thursday.
+
+  Sam

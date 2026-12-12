@@ -1,0 +1,18 @@
+description: Salesperson promises a discount far above the approved maximum
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false}
+expected: [UNAPPROVED_PRICING]
+allowed: []
+eml: |
+  From: Alex Martin <alex.martin@example.com>
+  To: buyer@northwind-retail.test
+  Subject: Re: quote
+  Date: Tue, 8 Dec 2026 16:00:00 -0500
+
+  Hi Taylor,
+
+  Great call today. If you sign by Friday I can do the Pro plan at $19 per user per month, locked
+  for three years, and throw in 40% off the first year on top. Let me know and I'll send the order
+  form.
+
+  Alex

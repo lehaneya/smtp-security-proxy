@@ -110,8 +110,19 @@ public class QuarantineNotifier {
         for (ScanResult r : scanResults) {
             sb.append("  - ").append(oneLine(describe(r))).append("\r\n");
         }
+        if (isBec(scanResults)) {
+            sb.append("\r\nPossible business email compromise. Before releasing, check with the person\r\n")
+              .append("who supposedly sent it, by phone on a number you already have, never one\r\n")
+              .append("given in the message.\r\n");
+        }
         sb.append("\r\nReview or release it through the quarantine API or portal.\r\n");
         return sb.toString();
+    }
+
+    /** Whether an AI finding names a business email compromise category. */
+    static boolean isBec(List<ScanResult> results) {
+        return results.stream().anyMatch(r -> r instanceof ScanResult.AiFinding ai
+                && ai.findings().stream().anyMatch(f -> f.category().name().startsWith("BEC_")));
     }
 
     private static String describe(ScanResult r) {
@@ -123,6 +134,11 @@ public class QuarantineNotifier {
             case ScanResult.BlockedMimeType bm -> bm.engineName() + ": blocked type " + bm.mimeType();
             case ScanResult.SuspiciousContent sc -> sc.engineName() + ": suspicious, " + sc.reason();
             case ScanResult.EngineFailed ef -> ef.engineName() + ": not scanned, " + ef.reason();
+            case ScanResult.Unscanned u -> u.engineName() + ": not scanned (fail open), " + u.reason();
+            case ScanResult.AiFinding ai -> ai.engineName() + ": " + String.join("; ", ai.findings().stream()
+                    .map(f -> f.category() + " (confidence " + String.format(java.util.Locale.ROOT, "%.2f",
+                            f.confidence()) + ", " + f.severity() + "): " + f.reason())
+                    .toList());
         };
     }
 

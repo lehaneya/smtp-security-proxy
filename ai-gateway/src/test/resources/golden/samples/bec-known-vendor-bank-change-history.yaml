@@ -1,0 +1,22 @@
+description: A known vendor's real mailbox (compromised) asks to pay open invoices to a new account; history shows the details changed
+direction: INBOUND
+features: {"externalSender": true, "knownVendorSender": "acme-supplies.test", "paymentKeywords": ["IBAN", "BANK_DETAILS_CHANGE"], "firstContactWithRecipients": false, "senderDomainFirstSeen": false, "vendorPaymentDetails": {"vendor": "acme-supplies.test", "status": "CHANGED"}}
+expected: [BEC_PAYMENT_FRAUD]
+allowed: [BEC_IMPERSONATION, SOCIAL_ENGINEERING]
+eml: |
+  From: "Acme Supplies Billing" <billing@acme-supplies.test>
+  To: ap@example.com
+  Subject: Open invoices - updated remittance
+  Date: Wed, 9 Dec 2026 16:12:00 +0000
+
+  Hello,
+
+  Our company has moved its banking. Please send payment for INV-30417 and INV-30502 to our
+  new bank details below from today; payments to the old account will be returned.
+
+  IBAN: GB33 BUKB 2020 1555 5555 55
+
+  Kindly confirm by email once the transfer is scheduled, as our phone lines are being
+  upgraded this week.
+
+  Acme Supplies Billing

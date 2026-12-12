@@ -54,6 +54,16 @@ public class InMemoryQuarantineStore implements QuarantineStore {
         return entries.size();
     }
 
+    /** The ids held, in no particular order. */
+    public List<String> ids() {
+        return List.copyOf(entries.keySet());
+    }
+
+    /** Forgets every entry (the stored files stay); for tests that share one store. */
+    public void clear() {
+        entries.clear();
+    }
+
     /** {@code retention} is recorded for inspection only; this store never expires entries. */
     public record Entry(EmailEnvelope envelope, Path storedAt, List<ScanResult> scanResults,
                         PolicyRule matchedRule, Duration retention) {}

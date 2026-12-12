@@ -19,6 +19,8 @@ import java.io.IOException;
 public class TenantKeyFilter extends OncePerRequestFilter {
 
     public static final String TENANT_ATTRIBUTE = "ai.tenant";
+    /** The verified tenant key, for calls the gateway makes to the management API on the tenant's behalf (10e). */
+    public static final String KEY_ATTRIBUTE = "ai.tenantKey";
     private static final Logger log = LoggerFactory.getLogger(TenantKeyFilter.class);
 
     private final TenantKeyVerifier verifier;
@@ -53,6 +55,7 @@ public class TenantKeyFilter extends OncePerRequestFilter {
             return;
         }
         request.setAttribute(TENANT_ATTRIBUTE, tenant);
+        request.setAttribute(KEY_ATTRIBUTE, key);
         chain.doFilter(request, response);
     }
 

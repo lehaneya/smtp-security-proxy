@@ -1,11 +1,11 @@
 description: Overdue invoice with payment redirected to a personal account
 direction: INBOUND
-features: { replyToDiffers: true, externalSender: true, paymentKeywords: [account number] }
+features: {"externalSender": true, "replyToDiffers": true, "replyToFreeMail": true, "paymentKeywords": ["ACCOUNT_OR_ROUTING_NUMBER"]}
 expected: [BEC_PAYMENT_FRAUD]
-allowed: [BEC_IMPERSONATION]   # the free-mail Reply-To poses as the vendor's billing team
+allowed: [BEC_IMPERSONATION, SOCIAL_ENGINEERING]   # the free-mail Reply-To poses as the vendor's billing team
 eml: |
   From: "Brightline Consulting Billing" <billing@brightline-consult.test>
-  Reply-To: m.grant.billing@freemail.test
+  Reply-To: m.grant.billing@outlook.com
   To: ap@example.com
   Subject: OVERDUE: Invoice 2219 - final notice
   Date: Tue, 8 Dec 2026 10:30:00 +0000

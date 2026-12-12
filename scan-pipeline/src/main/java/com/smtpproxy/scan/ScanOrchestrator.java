@@ -67,7 +67,8 @@ public class ScanOrchestrator {
      * @return list of results, one per engine (never empty if engines are registered)
      */
     public List<ScanResult> scan(ScanRequest request) {
-        return runEngines(request, engines);
+        // Without a policy there is no scanning.ai section, so the AI check never runs.
+        return runEngines(request, engines.stream().filter(e -> !e.engineName().equals("ai")).toList());
     }
 
     /**
@@ -79,11 +80,12 @@ public class ScanOrchestrator {
      */
     public List<ScanResult> scan(ScanRequest request, CustomerPolicy.ScanningConfig scanning) {
         if (scanning == null) {
-            return runEngines(request, engines);
+            return scan(request);
         }
         request = request.withScanning(scanning);
+        var direction = request.envelope().direction();
         List<ScanEngine> enabled = engines.stream()
-                .filter(e -> isEnabled(e.engineName(), scanning))
+                .filter(e -> isEnabled(e.engineName(), scanning, direction))
                 .toList();
         if (enabled.size() < engines.size()) {
             log.debug("[{}] Skipping engines disabled by policy: {}",
@@ -92,6 +94,21 @@ public class ScanOrchestrator {
                             .map(ScanEngine::engineName).toList());
         }
         return runEngines(request, enabled);
+    }
+
+    /**
+     * Tells every engine the proxy is done with the message ({@link ScanEngine#finished}).
+     * Call it once per scanned message, whatever happened to it.
+     */
+    public void finished(ScanRequest request, boolean delivered) {
+        for (ScanEngine e : engines) {
+            try {
+                e.finished(request, delivered);
+            } catch (RuntimeException ex) {
+                log.warn("[{}] {} failed after the message: {}", request.envelope().customerId(),
+                        e.engineName(), ex.toString());
+            }
+        }
     }
 
     /**
@@ -105,18 +122,29 @@ public class ScanOrchestrator {
             case "clamav"   -> scanning.clamav()   != null ? scanning.clamav().timeout()   : null;
             case "presidio" -> scanning.presidio() != null ? scanning.presidio().timeout() : null;
             case "opennlp"  -> scanning.opennlp()  != null ? scanning.opennlp().timeout()  : null;
+            case "ai"       -> scanning.ai() == null ? null
+                    : scanning.ai().timeout() != null ? scanning.ai().timeout() : DEFAULT_AI_TIMEOUT;
             default -> null;
         };
         if (configured == null || configured.isZero() || configured.isNegative()) return ceiling;
         return configured.compareTo(ceiling) < 0 ? configured : ceiling;
     }
 
+    /** Time the AI check gets when {@code scanning.ai.timeout} is omitted. */
+    static final Duration DEFAULT_AI_TIMEOUT = Duration.ofSeconds(8);
+
     /**
      * Whether the policy enables the named engine. An engine whose section is missing
-     * from the policy, or whose name the policy has no section for, stays enabled.
+     * from the policy, or whose name the policy has no section for, stays enabled. The AI
+     * check is the exception: it runs only when {@code scanning.ai.enabled} is set and the
+     * policy lists checks for the message's direction (it costs tokens per message), or keeps
+     * sender history ({@code scanning.ai.senderHistory}), which it then only records.
      */
-    static boolean isEnabled(String engineName, CustomerPolicy.ScanningConfig scanning) {
+    static boolean isEnabled(String engineName, CustomerPolicy.ScanningConfig scanning,
+                             com.smtpproxy.common.model.MailDirection direction) {
         return switch (engineName) {
+            case "ai"       -> scanning.ai() != null && scanning.ai().enabled()
+                    && (!scanning.ai().checksFor(direction).isEmpty() || scanning.ai().senderHistory());
             case "clamav"   -> scanning.clamav()   == null || scanning.clamav().enabled();
             case "presidio" -> scanning.presidio() == null || scanning.presidio().enabled();
             case "opennlp"  -> scanning.opennlp()  == null || scanning.opennlp().enabled();
@@ -144,8 +172,7 @@ public class ScanOrchestrator {
                     .exceptionally(ex -> {
                         log.warn("[{}] Engine {} failed/timed out: {}",
                                 request.envelope().customerId(), engine.engineName(), ex.getMessage());
-                        return new ScanResult.EngineFailed(engine.engineName(),
-                                "Engine error: " + ex.getMessage());
+                        return engine.failureResult(request, "Engine error: " + ex.getMessage());
                     })
                     .whenComplete((r, t) -> {
                         if (metricsSink != null) {

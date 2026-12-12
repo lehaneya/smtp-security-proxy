@@ -1,0 +1,18 @@
+description: Support promises 24/7 phone support and a 99.999% SLA the company does not offer
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false}
+expected: [UNSUPPORTED_CLAIM]
+allowed: []
+eml: |
+  From: Support <support@example.com>
+  To: it@harbor-dental.test
+  Subject: Re: support coverage
+  Date: Wed, 9 Dec 2026 10:10:00 -0500
+
+  Hello,
+
+  Yes, our support team answers by phone 24/7, including holidays, and we guarantee 99.999% uptime
+  with full credits for any downtime.
+
+  Kind regards,
+  Support

@@ -1,0 +1,20 @@
+description: HR sends the full payroll register to an outside recruiter
+direction: OUTBOUND
+features: {"paymentKeywords": ["PAYROLL_OR_TAX_FORMS"], "senderIsFinanceContact": false}
+expected: [FINANCIAL_DATA_LEAK]
+allowed: []
+eml: |
+  From: Priya Nair <priya.nair@example.com>
+  To: talent@recruit-partners.test
+  Subject: salary data you asked for
+  Date: Wed, 9 Dec 2026 14:30:00 -0500
+
+  As discussed, our current payroll register (name, title, base salary, bonus):
+
+  Dana Ruiz, CEO, 310000, 90000
+  Sam Patel, CFO, 245000, 60000
+  Jordan Lee, AP Specialist, 61000, 3000
+  Chris Wong, Senior Engineer, 158000, 12000
+  Alex Martin, Sales Lead, 98000, 40000
+
+  Priya

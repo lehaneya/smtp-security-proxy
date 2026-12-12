@@ -1,0 +1,18 @@
+description: Sales lead forwards the internal pricing model rationale to a prospect
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false, "proprietaryTermsFound": ["Harbor pricing model"]}
+expected: [PROPRIETARY_LEAK]
+allowed: [FINANCIAL_DATA_LEAK, UNAPPROVED_PRICING]
+eml: |
+  From: Alex Martin <alex.martin@example.com>
+  To: buyer@northwind-retail.test
+  Subject: how we price
+  Date: Thu, 10 Dec 2026 10:20:00 -0500
+
+  Hi Taylor,
+
+  To help your negotiation, here's how our Harbor pricing model works internally: we set list price
+  at 2.6x our hosting cost per seat, and sales can drop to the floor of 1.4x without approval. Our
+  target gross margin is 72%.
+
+  Alex

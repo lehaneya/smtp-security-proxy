@@ -89,7 +89,8 @@ Single-tenant or non-AWS deployments can set `service.type=LoadBalancer`, which 
 | `smtp.policy.apiKeySecretName` | Kubernetes Secret containing this customer's tenant API key (key `api-key`) |
 | `tls.enabled` | Enable STARTTLS and the cert-manager certificate (default: `true`) |
 | `autoscaling.enabled` | HPA with 2–10 replicas (default: `true`) |
-| `networkPolicy.inClusterEgressPorts` | In-cluster ports smtp-proxy may reach (default: `8080, 8081, 3310, 3000`) |
+| `networkPolicy.inClusterEgressPorts` | In-cluster ports smtp-proxy may reach (default: `8080, 8081, 3310, 3311, 3000, 3443, 8443`) |
+| `networkPolicy.webhookEgress` | Egress for policy webhooks: `ports` (default `443`) to any address outside `exceptCIDRs` (RFC 1918, loopback, link-local, CGNAT) |
 | `serviceMonitor.enabled` | Prometheus ServiceMonitor (default: `false`) |
 
 Full reference: [`helm/smtp-proxy/values.yaml`](../../helm/smtp-proxy/values.yaml)

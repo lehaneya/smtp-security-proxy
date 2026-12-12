@@ -3,6 +3,9 @@ package com.smtpproxy.ai;
 import com.smtpproxy.ai.api.InspectionService;
 import com.smtpproxy.ai.auth.TenantKeyFilter;
 import com.smtpproxy.ai.auth.TenantKeyVerifier;
+import com.smtpproxy.ai.budget.BudgetGuard;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.annotation.Value;
 import com.smtpproxy.ai.extract.MessageTextExtractor;
 import com.smtpproxy.ai.llm.HttpLlmProvider;
 import com.smtpproxy.ai.minimise.MessageMinimiser;
@@ -43,9 +46,19 @@ public class GatewayConfig {
     }
 
     @Bean
-    InspectionService inspectionService(AiSettings settings, ProviderRouter router) {
+    InspectionService inspectionService(AiSettings settings, ProviderRouter router, MeterRegistry meters,
+                                        @Value("${ai.metering.enabled:true}") boolean metering) {
+        BudgetGuard budget = null;
+        if (metering) {
+            budget = new BudgetGuard(settings.keyCheckUrl(), HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build(),
+                    Clock.systemUTC());
+        } else {
+            log.warn("ai-gateway metering is off (AI_METERING_ENABLED=false): no budgets are enforced");
+        }
         return new InspectionService(settings, router, new PromptBuilder(), new MessageMinimiser(
-                new MessageTextExtractor(settings.maxBodyChars()), redactor(settings), settings.maxInputTokens()));
+                new MessageTextExtractor(settings.maxBodyChars()), redactor(settings), settings.maxInputTokens()),
+                budget, meters);
     }
 
     /** Redaction is on unless the operator turns it off; on without a Presidio URL stops the service. */

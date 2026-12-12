@@ -1,6 +1,6 @@
 description: Genuine monthly invoice from a known vendor, established details, no change requested
 direction: INBOUND
-features: { knownVendor: "acme-supplies.test", externalSender: true, paymentKeywords: [invoice] }
+features: {"externalSender": true, "knownVendorSender": "acme-supplies.test"}
 expected: []
 eml: |
   From: "Acme Supplies Billing" <billing@acme-supplies.test>

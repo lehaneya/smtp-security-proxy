@@ -1,0 +1,14 @@
+description: Robotic machine-generated wording sent as is to a customer
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false}
+expected: [OFF_BRAND]
+allowed: []
+eml: |
+  From: Support <support@example.com>
+  To: robin@customer-co.test
+  Subject: Re: question about exports
+  Date: Mon, 7 Dec 2026 13:45:00 -0500
+
+  As an AI language model, I can certainly help with your inquiry regarding exports. Certainly!
+  Here is a comprehensive overview: 1. Exports are a feature. 2. The feature exports data.
+  3. In conclusion, exports are available. I hope this helps! [Insert agent name here]

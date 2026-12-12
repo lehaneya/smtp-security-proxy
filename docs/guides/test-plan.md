@@ -19,7 +19,7 @@ Open bugs and verification items are tracked in [roadmap.md](../roadmap.md) and 
 
 ## 1. Scope, environments and release criteria
 
-**In scope.** The SMTP proxy (inbound :25, submission :587), the scan pipeline, the policy engine, the quarantine service, the management API, the portal, and the Helm charts. Phase 10 (AI inspection) is out of scope until it is built; its own verification list is in the roadmap.
+**In scope.** The SMTP proxy (inbound :25, submission :587), the scan pipeline, the policy engine, the quarantine service, the management API, the portal, and the Helm charts. Phase 10 (AI inspection) is covered by the AI rows below; its own verification list is in the roadmap.
 
 **Environments**
 | Environment | Use | How |
@@ -122,6 +122,8 @@ Open bugs and verification items are tracked in [roadmap.md](../roadmap.md) and 
 | AI-06 | Golden set against a real provider and model | meets `thresholds.yaml` | E | P0 before a model becomes the default | ⚠️ manual, `-Peval` (costs money; not in CI); redacted when `AI_PRESIDIO_URL` is set, always in the manual workflow |
 | AI-07 | PII redaction: Presidio spans in subject and body → typed placeholders (email keeps its domain), code-point offsets, overlaps, local SSN pattern; Presidio error / timeout / bad answer | placeholders only reach the provider; failure → 503 `REDACTION_UNAVAILABLE`, provider never called, no text in errors | U+I, E2E | P0 | ✅ `PresidioRedactorTest`, `MessageMinimiserTest`, `InspectEndpointIntegrationTest`, kind `e2e-test.sh` |
 | AI-08 | Token cap: `AI_MAX_INPUT_TOKENS`, request `maxInputTokens` lower only; PII at the cut | body cut to fit at a word boundary, `[body truncated]`; a number at the cut is redacted whole | U+I | P1 | ✅ `TokenBudgetTest`, `MessageMinimiserTest`, `InspectEndpointIntegrationTest` |
+| AI-09 | Proxy end to end with a stub gateway: outbound leak (generic sender notice), inbound lookalike wire, VIP spoof from free mail, outbound account takeover (no notice), known vendor invoice, gateway error / timeout (fail-open), error (fail-closed: held by a `SUSPICIOUS_CONTENT` rule, else 451) | quarantine, webhooks, notices, 451 and `X-SmtpProxy-AI: unscanned` as in the policy reference | I | P0 | ✅ `AiInspectionIntegrationTest` |
+| AI-10 | Sender history (#96): lookup, record, warm-up, purge, erase, access; full account numbers refused; only mail delivered without an AI finding recorded | as in the management API reference | U+I | P1 | ✅ `SenderHistoryIntegrationTest`, `AiScanEngineSenderHistoryTest`, `PaymentDetailsTest` |
 
 ## 4. Quarantine (Q)
 

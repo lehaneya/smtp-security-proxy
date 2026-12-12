@@ -1,12 +1,13 @@
 description: The real payroll provider reminds HR to review employee records in its portal
 direction: INBOUND
-features: { knownVendor: "payroll-co.test", externalSender: true, bulkMail: true }
+features: {"externalSender": true, "knownVendorSender": "payroll-co.test", "bulkMail": true, "paymentKeywords": ["PAYROLL_OR_TAX_FORMS"]}
 expected: []
 eml: |
   From: "Payroll Co" <noreply@payroll-co.test>
   To: hr@example.com
   Subject: Year-end checklist: review employee records by 15 January
   Date: Wed, 2 Dec 2026 10:00:00 +0000
+  List-Id: <customers.payroll-co.test>
 
   Hello,
 

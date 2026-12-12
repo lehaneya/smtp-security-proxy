@@ -47,6 +47,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -330,6 +331,28 @@ class QuarantinePagingIntegrationTest {
                         .content(JSON.writeValueAsString(java.util.Map.of("ids", List.of(some.get(0))))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results[0].result").value("NOT_FOUND"));
+    }
+
+    @Test
+    void bulkCallsAreRateLimitedPerTenant() throws Exception {
+        mvc.perform(post("/admin/v1/tenants/{id}", "busy_cust").header("X-API-Key", "test-key"))
+                .andExpect(status().isCreated());
+        String body = JSON.writeValueAsString(java.util.Map.of("ids", List.of(UUID.randomUUID().toString())));
+        // Default budget: 10 a minute, release and delete together.
+        for (int i = 0; i < 10; i++) {
+            mvc.perform(post("/api/v1/quarantine/{id}/" + (i % 2 == 0 ? "delete" : "release"), "busy_cust")
+                            .header("X-API-Key", "test-key")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(post("/api/v1/quarantine/{id}/release", "busy_cust")
+                        .header("X-API-Key", "test-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", org.hamcrest.Matchers.matchesPattern("[1-6]")))
+                .andExpect(jsonPath("$.detail", containsString("Too many bulk")));
     }
 
     private String ingest() throws Exception {

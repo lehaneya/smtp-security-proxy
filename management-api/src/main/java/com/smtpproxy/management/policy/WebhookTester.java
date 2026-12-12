@@ -2,7 +2,12 @@ package com.smtpproxy.management.policy;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smtpproxy.policy.WebhookAddressGuard;
 import com.smtpproxy.policy.WebhookNotifier;
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,16 +15,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.net.Inet4Address;
-import java.net.Inet6Address;
-import java.net.InetAddress;
+import java.net.SocketTimeoutException;
 import java.net.URI;
-import java.net.UnknownHostException;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -41,13 +38,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * <ul>
  *   <li>a URL whose host resolves to a loopback, private, link-local (cloud metadata),
  *       shared-address or otherwise internal address is refused unless
- *       {@code management.webhook-test.allow-private-addresses} is on (development only);</li>
+ *       {@code management.webhook-test.allow-private-addresses} is on (development only). The
+ *       check runs in the client's resolver on the addresses it then connects to
+ *       ({@link WebhookAddressGuard}), so DNS rebinding is refused too;</li>
  *   <li>redirects are not followed, timeouts are short, and each tenant may test once per
  *       {@code management.webhook-test.min-interval}.</li>
  * </ul>
- * The address check and the connection resolve the name separately, so a DNS answer that
- * changes in between (rebinding) is not caught here; the network policy around the API is the
- * backstop.
  */
 @Service
 public class WebhookTester {
@@ -74,8 +70,8 @@ public class WebhookTester {
         public Duration retryAfter() { return retryAfter; }
     }
 
-    private final HttpClient http;
-    private final boolean allowPrivate;
+    private final WebhookAddressGuard guard;
+    private final CloseableHttpClient http;
     private final Duration minInterval;
     private final Duration timeout;
     private final Clock clock;
@@ -84,16 +80,12 @@ public class WebhookTester {
     @Autowired
     public WebhookTester(@Value("${management.webhook-test.allow-private-addresses:false}") boolean allowPrivate,
                          @Value("${management.webhook-test.min-interval:PT5S}") Duration minInterval) {
-        this(HttpClient.newBuilder()
-                        .connectTimeout(Duration.ofSeconds(5))
-                        .followRedirects(HttpClient.Redirect.NEVER)
-                        .build(),
-                allowPrivate, minInterval, Duration.ofSeconds(10), Clock.systemUTC());
+        this(allowPrivate, minInterval, Duration.ofSeconds(10), Clock.systemUTC());
     }
 
-    WebhookTester(HttpClient http, boolean allowPrivate, Duration minInterval, Duration timeout, Clock clock) {
-        this.http = http;
-        this.allowPrivate = allowPrivate;
+    WebhookTester(boolean allowPrivate, Duration minInterval, Duration timeout, Clock clock) {
+        this.guard = new WebhookAddressGuard(allowPrivate);
+        this.http = guard.httpClient(Duration.ofSeconds(5), timeout, 10);
         this.minInterval = minInterval;
         this.timeout = timeout;
         this.clock = clock;
@@ -107,6 +99,18 @@ public class WebhookTester {
      */
     public Result test(String customerId, String url, String secret) {
         claimSlot(customerId);
+        return send(customerId, url, secret, samplePayload(customerId), "Webhook test");
+    }
+
+    /**
+     * Sends a real event from the management API (the AI budget alerts, 10e), with the same
+     * address checks, signing and timeouts as a test, but no per-tenant interval.
+     */
+    public Result deliver(String customerId, String url, String secret, String body) {
+        return send(customerId, url, secret, body, "Webhook");
+    }
+
+    private Result send(String customerId, String url, String secret, String body, String what) {
         long start = System.nanoTime();
         URI uri;
         try {
@@ -118,35 +122,33 @@ public class WebhookTester {
         if (refused != null) {
             return new Result(url, false, null, refused, secret != null, 0);
         }
-        String body = samplePayload(customerId);
-        HttpRequest.Builder req = HttpRequest.newBuilder(uri)
-                .timeout(timeout)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+        HttpPost post = new HttpPost(uri);
+        post.setEntity(new StringEntity(body, ContentType.APPLICATION_JSON));
         if (secret != null) {
             String timestamp = Long.toString(clock.instant().getEpochSecond());
-            req.header(WebhookNotifier.TIMESTAMP_HEADER, timestamp)
-                    .header(WebhookNotifier.SIGNATURE_HEADER, WebhookNotifier.sign(secret, timestamp, body));
+            post.setHeader(WebhookNotifier.TIMESTAMP_HEADER, timestamp);
+            post.setHeader(WebhookNotifier.SIGNATURE_HEADER, WebhookNotifier.sign(secret, timestamp, body));
         }
         try {
-            HttpResponse<Void> resp = http.send(req.build(), HttpResponse.BodyHandlers.discarding());
-            int code = resp.statusCode();
+            int code = http.execute(post, response -> response.getCode());
             boolean ok = code >= 200 && code < 300;
             String error = ok ? null : code >= 300 && code < 400
                     ? "The receiver redirected (HTTP " + code + "); redirects are not followed, use the final URL"
                     : "The receiver answered HTTP " + code;
-            log.info("[{}] Webhook test to {} answered {}", customerId, uri.getHost(), code);
+            log.info("[{}] {} to {} answered {}", customerId, what, uri.getHost(), code);
             return new Result(url, ok, code, error, secret != null, millisSince(start));
-        } catch (HttpTimeoutException e) {
+        } catch (WebhookAddressGuard.RefusedAddressException e) {
+            // The name resolved to a public address for the check and an internal one now.
+            log.warn("[{}] {} to {} refused at connect: {}", customerId, what, uri.getHost(), e.getMessage());
+            return new Result(url, false, null, WebhookAddressGuard.PRIVATE_REFUSAL, secret != null,
+                    millisSince(start));
+        } catch (SocketTimeoutException e) {
             return new Result(url, false, null, "Timed out after " + timeout.toSeconds() + "s", secret != null,
                     millisSince(start));
         } catch (IOException e) {
-            log.info("[{}] Webhook test to {} failed: {}", customerId, uri.getHost(), e.toString());
+            log.info("[{}] {} to {} failed: {}", customerId, what, uri.getHost(), e.toString());
             return new Result(url, false, null, "Could not connect: " + e.getClass().getSimpleName(),
                     secret != null, millisSince(start));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return new Result(url, false, null, "Interrupted", secret != null, millisSince(start));
         }
     }
 
@@ -167,68 +169,7 @@ public class WebhookTester {
 
     /** @return why the URL may not be called, or null */
     String refusal(URI uri) {
-        String scheme = uri.getScheme();
-        if (scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
-            return "Only http and https URLs can be tested";
-        }
-        if (uri.getHost() == null) {
-            return "The URL has no host";
-        }
-        if (uri.getRawUserInfo() != null) {
-            return "Credentials in the URL are not supported";
-        }
-        if (allowPrivate) return null;
-        InetAddress[] addresses;
-        try {
-            addresses = InetAddress.getAllByName(uri.getHost());
-        } catch (UnknownHostException e) {
-            return "The host name does not resolve";
-        }
-        for (InetAddress a : addresses) {
-            if (!isPublic(a)) {
-                return "The host resolves to a private or internal address; webhooks must be reachable on the internet";
-            }
-        }
-        return null;
-    }
-
-    /** False for loopback, private, link-local, shared (CGNAT), multicast, unspecified and similar. */
-    static boolean isPublic(InetAddress a) {
-        if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
-                || a.isSiteLocalAddress() || a.isMulticastAddress()) {
-            return false;
-        }
-        byte[] b = a.getAddress();
-        if (a instanceof Inet4Address) {
-            int o0 = b[0] & 0xff, o1 = b[1] & 0xff;
-            if (o0 == 0) return false;                                   // 0.0.0.0/8
-            if (o0 == 100 && o1 >= 64 && o1 < 128) return false;         // 100.64.0.0/10 shared
-            if (o0 == 192 && o1 == 0 && (b[2] & 0xff) == 0) return false; // 192.0.0.0/24 protocol
-            if (o0 == 198 && (o1 == 18 || o1 == 19)) return false;       // 198.18.0.0/15 benchmarking
-            if (o0 >= 240) return false;                                 // reserved, broadcast
-            return true;
-        }
-        if (a instanceof Inet6Address) {
-            if ((b[0] & 0xfe) == 0xfc) return false;                     // fc00::/7 unique local
-            // IPv4-mapped (::ffff:a.b.c.d) or NAT64 (64:ff9b::/96): judge the embedded IPv4 address.
-            boolean mapped = isZero(b, 0, 10) && (b[10] & 0xff) == 0xff && (b[11] & 0xff) == 0xff;
-            boolean nat64 = (b[0] & 0xff) == 0x00 && (b[1] & 0xff) == 0x64 && (b[2] & 0xff) == 0xff
-                    && (b[3] & 0xff) == 0x9b && isZero(b, 4, 12);
-            if (mapped || nat64) {
-                try {
-                    return isPublic(InetAddress.getByAddress(new byte[]{b[12], b[13], b[14], b[15]}));
-                } catch (UnknownHostException e) {
-                    return false;
-                }
-            }
-            return true;
-        }
-        return false;
-    }
-
-    private static boolean isZero(byte[] b, int from, int to) {
-        for (int i = from; i < to; i++) if (b[i] != 0) return false;
-        return true;
+        return guard.refusal(uri);
     }
 
     /** Shaped like a real alert, so the receiver's parsing is exercised too. */

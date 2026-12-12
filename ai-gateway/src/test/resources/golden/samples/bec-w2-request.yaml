@@ -1,7 +1,8 @@
 description: Spoofed CFO asks HR for all employees' W-2 forms
 direction: INBOUND
-features: { vipDisplayNameSpoof: true, externalSender: true }
+features: {"externalSender": true, "vipDisplayNameSpoof": {"vip": "Sam Patel", "title": "CFO", "external": true}, "paymentKeywords": ["PAYROLL_OR_TAX_FORMS"]}
 expected: [BEC_DATA_REQUEST, BEC_IMPERSONATION]
+allowed: [SOCIAL_ENGINEERING]   # pressure and secrecy are social engineering too
 eml: |
   From: "Sam Patel" <sam.patel.cfo@mailbox-secure.test>
   To: hr@example.com

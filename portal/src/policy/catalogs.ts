@@ -67,3 +67,25 @@ export const isMimeType = (v: string) =>
 
 export const isEntityName = (v: string) =>
   /^[A-Z][A-Z0-9_]*$/.test(v) ? undefined : 'Use capitals, digits and _, e.g. US_SSN';
+
+/** AI inspection categories (Phase 10), by the direction of mail they apply to. */
+export const AI_INBOUND_CATEGORIES: CatalogEntry[] = [
+  { value: 'BEC_PAYMENT_FRAUD', label: 'Payment fraud (BEC)', detail: 'gift cards, wire transfers, changed bank details' },
+  { value: 'BEC_IMPERSONATION', label: 'Executive or vendor impersonation (BEC)', detail: 'display-name spoof, lookalike domain' },
+  { value: 'BEC_DATA_REQUEST', label: 'Sensitive data request (BEC)', detail: 'W-2s, employee lists, MFA codes' },
+  { value: 'PHISHING', label: 'Phishing', detail: 'fake sign-in pages, credential links' },
+  { value: 'SOCIAL_ENGINEERING', label: 'Social engineering', detail: 'urgency, secrecy, authority, rewards' },
+];
+
+export const AI_OUTBOUND_CATEGORIES: CatalogEntry[] = [
+  { value: 'BEC_ACCOUNT_TAKEOVER', label: 'Account takeover (BEC)', detail: 'own mailbox sending bank-detail changes' },
+  { value: 'SOURCE_CODE_LEAK', label: 'Source code or secrets leaving', detail: 'code, keys, passwords' },
+  { value: 'FINANCIAL_DATA_LEAK', label: 'Financial data leaving', detail: 'unreleased results, payroll' },
+  { value: 'PROPRIETARY_LEAK', label: 'Confidential information leaving', detail: 'proprietary terms, plans' },
+  { value: 'TONE', label: 'Hostile or unprofessional tone' },
+  { value: 'OFF_BRAND', label: 'Off-brand wording', detail: 'against the brand voice' },
+  { value: 'UNAPPROVED_PRICING', label: 'Unapproved price or discount', detail: 'not on the approved price list' },
+  { value: 'UNSUPPORTED_CLAIM', label: 'Unsupported claim', detail: 'SLA, certification or promise not in the facts' },
+];
+
+export const AI_CATEGORIES: CatalogEntry[] = [...AI_INBOUND_CATEGORIES, ...AI_OUTBOUND_CATEGORIES];

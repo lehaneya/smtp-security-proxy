@@ -82,6 +82,30 @@ public final class ProxyMetrics {
      * {@code invalid}, {@code locked} (address locked out, no check run), {@code busy} (too many
      * checks running) or {@code unavailable} (users not loaded).
      */
+    /**
+     * {@code smtp_ai_unscanned_total{direction,reason}}: the AI check failed open (gateway down,
+     * timeout, no budget left) and the message went on without it (10e).
+     */
+    public void incAiUnscanned(MailDirection direction, String reason) {
+        Counter.builder("smtp_ai_unscanned_total")
+                .tag("direction", direction != null ? direction.name().toLowerCase() : "unknown")
+                .tag("reason", aiReason(reason))
+                .register(registry).increment();
+    }
+
+    /** A small fixed set of labels from the engine's free-text reason. */
+    static String aiReason(String reason) {
+        String r = reason == null ? "" : reason;
+        if (r.contains("BUDGET_EXHAUSTED")) return "budget_exhausted";
+        if (r.contains("NO_AI_ADDON")) return "no_addon";
+        if (r.contains("not configured") || r.contains("UNCONFIGURED")) return "not_configured";
+        if (r.contains("timed out") || r.contains("TIMEOUT")) return "timeout";
+        if (r.contains("RATE_LIMITED")) return "rate_limited";
+        if (r.contains("gateway HTTP")) return "gateway_error";
+        if (r.contains("gateway call failed")) return "unreachable";
+        return "other";
+    }
+
     public void incAuth(String result) {
         Counter.builder("smtp_auth_attempts_total")
                 .description("SMTP AUTH attempts on the submission port, by result")

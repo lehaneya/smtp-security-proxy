@@ -15,6 +15,17 @@ Every metric carries a `customer` label. `direction` is `inbound` (port 25) or `
 | `smtp_auth_attempts_total` | `customer`, `result` | SMTP AUTH attempts on the submission port. `result` is `ok`, `invalid`, `locked` (address locked out, no password check run), `busy` (too many checks running) or `unavailable` (users not loaded yet). A rising `invalid` or `locked` count means password guessing |
 | `smtp_policy_loaded` | `customer` | 1 when a valid policy is loaded, 0 while mail is being deferred (alert on 0). Present only when a policy source is set |
 | `smtp_scan_duration_seconds` | `customer`, `engine` | Per-engine scan latency histogram (`_bucket`, `_count`, `_sum`, `_max`). Engines the policy disables are not run and record nothing |
+| `smtp_ai_unscanned_total` | `customer`, `direction`, `reason` | Messages that went on without the AI check because it failed open (`failMode: OPEN`). `reason`: `budget_exhausted`, `no_addon`, `timeout`, `rate_limited`, `gateway_error`, `unreachable`, `not_configured` or `other` |
+
+## ai-gateway
+
+The shared [ai-gateway](ai-gateway.md) exposes its own metrics at `:8443/actuator/prometheus`.
+
+| Metric | Labels | Description |
+|---|---|---|
+| `smtp_ai_requests_total` | `provider`, `result` | Inspect calls. `result` is `ok`, a provider error (`timeout`, `rate_limited`, `provider_error`, `invalid_output`, `refused`, `unconfigured`), or, with `provider="none"`, `budget_exhausted`, `no_ai_addon` or `redaction_unavailable` (nothing sent) |
+| `smtp_ai_latency_seconds` | `provider`, `result` | Histogram of calls that reached a provider, redaction included |
+| `smtp_ai_tokens_total` | `tenant`, `type` | Tokens per tenant, `type` `input` or `output`, as the provider reported them. The meter the budgets use is in the management API |
 
 ## TLS key exchange (post-quantum readiness)
 

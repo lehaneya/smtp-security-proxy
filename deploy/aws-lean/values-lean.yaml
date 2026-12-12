@@ -38,6 +38,7 @@ smtp:
     clamavPort: 3310
     clamavTls: true
     presidioUrl: https://presidio-analyzer:3443
+    aiGatewayUrl: https://ai-gateway:8443
   quarantine:
     apiUrl: https://quarantine-service:8081
     apiKeySecretName: lean-secrets

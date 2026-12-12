@@ -10,6 +10,7 @@ import { ApiError } from '../../api/problem';
 import { formatTime, keys, useCustomer } from '../../api/hooks';
 import { ConfirmDialog, DeploymentBadge, ErrorBar, PageHeader } from '../../layout/common';
 import { RouterLink } from '../../layout/RouterLink';
+import { AiPlanCard } from './AiPlanCard';
 
 const useStyles = makeStyles({
   cards: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalL, maxWidth: '900px' },
@@ -122,6 +123,8 @@ export function TenantDetail() {
             </>
           )}
         </Card>
+
+        <AiPlanCard customerId={customerId} />
 
         <Card>
           <CardHeader header={<Title3 as="h2">Delete customer</Title3>} />

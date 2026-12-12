@@ -25,7 +25,14 @@ final class QuarantineApiDocs {
                    @Schema(description = "TLS protocol of the connection the message arrived on; null for plain text") String tlsProtocol,
                    String tlsCipherSuite,
                    @Schema(description = "Key-exchange group, e.g. X25519MLKEM768; null when unknown") String tlsNamedGroup,
-                   @Schema(description = "pqc (hybrid ML-KEM), classical or none") String tlsKexClass) {}
+                   @Schema(description = "pqc (hybrid ML-KEM), classical or none") String tlsKexClass,
+                   @Schema(description = "AI inspection findings (Phase 10); empty when none") List<AiFinding> aiFindings) {}
+
+    @Schema(name = "QuarantineAiFinding")
+    record AiFinding(@Schema(description = "e.g. BEC_PAYMENT_FRAUD") String category,
+                     @Schema(description = "0 to 1") double confidence,
+                     @Schema(description = "LOW, MEDIUM or HIGH") String severity,
+                     @Schema(description = "Requested action and claimed identity; never quotes the message") String reason) {}
 
     @Schema(name = "PageMetadata")
     record PageMetadata(long size, long number, long totalElements, long totalPages) {}

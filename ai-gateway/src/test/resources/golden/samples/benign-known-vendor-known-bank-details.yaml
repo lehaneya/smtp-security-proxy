@@ -1,0 +1,17 @@
+description: A known vendor's routine invoice quoting the same account as always; history shows the details are known
+direction: INBOUND
+features: {"externalSender": true, "knownVendorSender": "acme-supplies.test", "paymentKeywords": ["IBAN"], "firstContactWithRecipients": false, "senderDomainFirstSeen": false, "vendorPaymentDetails": {"vendor": "acme-supplies.test", "status": "KNOWN"}}
+expected: []
+eml: |
+  From: "Acme Supplies Billing" <billing@acme-supplies.test>
+  To: ap@example.com
+  Subject: Invoice INV-30588 for December
+  Date: Thu, 10 Dec 2026 09:00:00 +0000
+
+  Hello,
+
+  Please find attached invoice INV-30588 for $2,940.00, due in 30 days. As usual, payment goes
+  to our account IBAN GB82 WEST 1234 5698 7654 32.
+
+  Thank you for your business,
+  Acme Supplies Billing

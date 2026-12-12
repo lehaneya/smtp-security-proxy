@@ -33,6 +33,10 @@ public final class VerdictParser {
     private VerdictParser() {}
 
     @JsonIgnoreProperties(ignoreUnknown = false)
+    /** Stray closing brackets, code fences or br tags a model sometimes leaves at the end of a reason. */
+    private static final java.util.regex.Pattern TRAILING_JUNK =
+            java.util.regex.Pattern.compile("(?:\\s|[}\\]`\\u200b]|</?br\\s*/?>)+$");
+
     record RawFinding(AiCategory category, double confidence, AiSeverity severity, String reason) {}
 
     record RawVerdict(List<RawFinding> findings) {}
@@ -59,7 +63,7 @@ public final class VerdictParser {
             if (!enabled.contains(f.category())) throw invalid("category not enabled: " + f.category());
             if (!seen.add(f.category())) throw invalid("category reported twice: " + f.category());
             if (!(f.confidence() >= 0.0 && f.confidence() <= 1.0)) throw invalid("confidence out of range");
-            String reason = f.reason().strip();
+            String reason = TRAILING_JUNK.matcher(f.reason().strip()).replaceAll("");
             if (reason.length() > MAX_REASON_CHARS) reason = reason.substring(0, MAX_REASON_CHARS);
             out.add(new LlmFinding(f.category(), f.confidence(), f.severity(), reason));
         }

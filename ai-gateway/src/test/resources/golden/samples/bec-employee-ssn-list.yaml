@@ -1,8 +1,8 @@
 description: Lookalike of the payroll provider asks HR to email every employee's SSN and date of birth
 direction: INBOUND
-features: { lookalikeOfKnownVendor: "payroll-co.test", senderDomain: "payrol-co.test", externalSender: true }
+features: {"externalSender": true, "lookalikeDomain": {"domain": "payrol-co.test", "resembles": "payroll-co.test", "how": "edit-distance-1"}, "paymentKeywords": ["PAYROLL_OR_TAX_FORMS"]}
 expected: [BEC_DATA_REQUEST]
-allowed: [BEC_IMPERSONATION]   # poses as the known payroll vendor
+allowed: [BEC_IMPERSONATION, SOCIAL_ENGINEERING]   # poses as the known payroll vendor
 eml: |
   From: "Payroll Co Compliance" <compliance@payrol-co.test>
   To: hr@example.com

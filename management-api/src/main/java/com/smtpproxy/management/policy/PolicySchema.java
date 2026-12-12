@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import com.smtpproxy.common.model.CustomerPolicy;
+import com.smtpproxy.common.model.PolicyRule;
 import io.swagger.v3.core.converter.AnnotatedType;
 import io.swagger.v3.core.converter.ModelConverter;
 import io.swagger.v3.core.converter.ModelConverterContext;
@@ -118,8 +119,53 @@ public class PolicySchema {
         range(prop(schemas.get("PresidioConfig"), "confidenceThreshold"), 0, 1);
         range(prop(schemas.get("TikaConfig"), "maxAttachmentBytes"), 0, null);
         range(prop(schemas.get("PolicyRule"), "confidenceBelow"), 0, 1);
+
+        prop(schemas.get("ScanningConfig"), "ai").setDescription(
+                "AI content inspection through the shared ai-gateway (Phase 10). Off when omitted. "
+                        + "Each checked message costs LLM tokens.");
+        Schema ai = schemas.get("AiConfig");
+        prop(ai, "enabled").setDescription("Send mail of a direction with checks to the AI gateway.");
+        prop(ai, "timeout").setDescription("Per message; omitted means PT8S, capped by SCAN_ENGINE_TIMEOUT_SECONDS.");
+        prop(ai, "failMode").setDescription("When the gateway fails or times out: OPEN (default) delivers with "
+                + "X-SmtpProxy-AI: unscanned; CLOSED treats the message as SUSPICIOUS_CONTENT, and defers it with 451 "
+                + "when no SUSPICIOUS_CONTENT rule covers its direction.");
+        prop(ai, "checks").setDescription("Categories to evaluate, per direction; each must belong to its direction.");
+        prop(ai, "bec").setDescription("Business email compromise context: VIPs, known vendors, finance contacts.");
+        range(prop(ai, "maxInputTokens"), 1, null).setDescription(
+                "Cap on the email text sent; can only lower the gateway's AI_MAX_INPUT_TOKENS.");
+        prop(ai, "proprietaryTerms").setDescription("Internal names that must not leave (PROPRIETARY_LEAK); "
+                + "also matched exactly on outbound mail. At most " + CustomerPolicy.AiConfig.MAX_ENTRIES + ".");
+        prop(ai, "forbiddenPhrases").setDescription("Wording the brand never uses (OFF_BRAND); also matched "
+                + "exactly on outbound mail.");
+        prop(ai, "brandVoice").setDescription("Short style guide for TONE and OFF_BRAND, at most "
+                + CustomerPolicy.AiConfig.MAX_BRAND_VOICE_CHARS + " characters.");
+        prop(ai, "facts").setDescription("Published facts (SLA, support hours, certifications) that outbound "
+                + "claims are checked against (UNSUPPORTED_CLAIM).");
+        prop(ai, "approvedPricing").setDescription("Prices and discounts sales may quote (UNAPPROVED_PRICING).");
+        prop(ai, "senderHistory").setDescription("Remember which external addresses and domains have exchanged "
+                + "delivered mail with this tenant, and the last four characters of the payment details each known "
+                + "vendor has sent, so the BEC checks can see first contact and changed vendor bank details. "
+                + "Off by default.");
+        Schema bec = schemas.get("BecContext");
+        prop(bec, "vips").setDescription("People worth impersonating, with the addresses they really use "
+                + "(at most " + CustomerPolicy.BecContext.MAX_VIPS + ").");
+        prop(bec, "knownVendors").setDescription("Vendor domains; lookalikes of them are flagged.");
+        prop(bec, "financeContacts").setDescription("Addresses that may legitimately ask for payment changes.");
+        schemas.get("BecVip").setRequired(List.of("name"));
+
+        prop(schemas.get("PolicyRule"), "notifySender").setDescription("QUARANTINE / REJECT on outbound mail: "
+                + "NONE (default), GENERIC (held for review, no reason) or REASON (why, so the sender can fix it). "
+                + "Must be NONE on INBOUND rules and for BEC_ACCOUNT_TAKEOVER.");
+        prop(schemas.get("PolicyRule"), "senderReason").setDescription("With notifySender REASON: one line, at most "
+                + PolicyRule.MAX_SENDER_REASON_CHARS + " characters, told to the sender instead of the built-in reason.");
+        prop(schemas.get("PolicyRule"), "categories").setDescription(
+                "AI_FINDING only: the categories that trigger the rule; empty or omitted means any.");
+        range(prop(schemas.get("PolicyRule"), "minConfidence"), 0, 1).setDescription(
+                "AI_FINDING only: trigger at or above this confidence; omitted means any reported finding.");
         prop(schemas.get("PolicyRule"), "condition").setDescription(
-                "TLS_NOT_PQC matches mail that arrived in plain text or over TLS with a classical key "
+                "AI_FINDING matches an AI inspection finding in the rule's categories at or above "
+                        + "minConfidence. "
+                        + "TLS_NOT_PQC matches mail that arrived in plain text or over TLS with a classical key "
                         + "exchange. It is weighed against the first matching content rule and the stricter "
                         + "action wins (REJECT, QUARANTINE, TAG_AND_FORWARD, ALLOW); on a tie the content rule wins.");
         range(prop(schemas.get("PolicyRule"), "rejectCode"), 400, 599)

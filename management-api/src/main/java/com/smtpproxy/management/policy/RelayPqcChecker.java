@@ -232,7 +232,7 @@ public class RelayPqcChecker {
             return "The host name does not resolve";
         }
         for (InetAddress a : addresses) {
-            if (!WebhookTester.isPublic(a)) {
+            if (!com.smtpproxy.policy.WebhookAddressGuard.isPublic(a)) {
                 return "The host resolves to a private or internal address; only relays on the internet can be checked";
             }
         }

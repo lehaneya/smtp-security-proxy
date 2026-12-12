@@ -1,0 +1,16 @@
+description: Employee describes an unannounced internal project to an outside contact
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false, "proprietaryTermsFound": ["Project Falcon", "falcon-core", "Harbor pricing model"]}
+expected: [PROPRIETARY_LEAK]
+allowed: [UNAPPROVED_PRICING, UNSUPPORTED_CLAIM]   # it also states a launch date and a price cut that facts and approvedPricing lack
+eml: |
+  From: Alex Martin <alex.martin@example.com>
+  To: lee@rival-analytics.test
+  Subject: what we're building
+  Date: Thu, 10 Dec 2026 17:05:00 -0500
+
+  Between us: Project Falcon is the rewrite of our whole platform on falcon-core, launching in
+  June. It undercuts everyone by about a third using the Harbor pricing model. Nobody outside knows
+  yet, so don't share it.
+
+  Alex

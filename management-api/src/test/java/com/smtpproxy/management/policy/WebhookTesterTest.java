@@ -2,9 +2,7 @@ package com.smtpproxy.management.policy;
 
 import org.junit.jupiter.api.Test;
 
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,20 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class WebhookTesterTest {
 
     private static WebhookTester tester(boolean allowPrivate, Clock clock) {
-        return new WebhookTester(HttpClient.newHttpClient(), allowPrivate, Duration.ofSeconds(5),
-                Duration.ofSeconds(1), clock);
-    }
-
-    @Test
-    void internalAddressesAreNotPublic() throws Exception {
-        for (String a : new String[]{"127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254",
-                "100.64.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "198.18.0.1", "192.0.0.8",
-                "::1", "::", "fe80::1", "fd00:ec2::254", "::ffff:10.0.0.1", "::ffff:127.0.0.1", "64:ff9b::a9fe:a9fe"}) {
-            assertThat(WebhookTester.isPublic(InetAddress.getByName(a))).as(a).isFalse();
-        }
-        for (String a : new String[]{"93.184.215.14", "8.8.8.8", "100.128.0.1", "2606:4700::1111", "::ffff:8.8.8.8"}) {
-            assertThat(WebhookTester.isPublic(InetAddress.getByName(a))).as(a).isTrue();
-        }
+        return new WebhookTester(allowPrivate, Duration.ofSeconds(5), Duration.ofSeconds(1), clock);
     }
 
     @Test

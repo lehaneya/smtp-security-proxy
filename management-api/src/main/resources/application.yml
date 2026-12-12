@@ -96,6 +96,12 @@ management:
   policy-sync:
     touch-interval: ${POLICY_SYNC_TOUCH_INTERVAL:PT2M}
     offline-after: ${POLICY_SYNC_OFFLINE_AFTER:PT10M}
+  # Sender history for the BEC checks (#96): "never seen" is withheld for warmup-days after the
+  # first record; rows not seen for retention-days are purged every purge-interval-hours (0: never).
+  sender-history:
+    warmup-days: ${SENDER_HISTORY_WARMUP_DAYS:14}
+    retention-days: ${SENDER_HISTORY_RETENTION_DAYS:400}
+    purge-interval-hours: ${SENDER_HISTORY_PURGE_INTERVAL_HOURS:24}
   # Portal origins allowed to call the API from a browser (Phase 9c), comma-separated exact
   # origins such as https://portal.example.com. Blank: no cross-origin calls.
   cors:

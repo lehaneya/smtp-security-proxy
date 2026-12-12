@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * management API (key checks), the Presidio analyzer and the Anthropic API.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
 class InspectEndpointIntegrationTest {
 
     static final WireMockServer wm = start();
@@ -107,6 +108,53 @@ class InspectEndpointIntegrationTest {
         assertThat(sent.path("system").get(1).path("text").asText()).contains("Dana Ruiz");
         assertThat(sent.path("messages").get(0).path("content").asText())
                 .contains("gift cards").contains("\"vipDisplayNameSpoof\":true");
+    }
+
+    void tenant(String id, String usageJson) {
+        wm.stubFor(get("/api/v1/customers/" + id + "/key-check").withHeader("X-API-Key", equalTo(KEY))
+                .willReturn(aResponse().withStatus(204)));
+        wm.stubFor(get("/api/v1/customers/" + id + "/ai-usage").withHeader("X-API-Key", equalTo(KEY))
+                .willReturn(okJson(usageJson)));
+        wm.stubFor(post("/api/v1/customers/" + id + "/ai-usage").withHeader("X-API-Key", equalTo(KEY))
+                .willReturn(okJson(usageJson)));
+    }
+
+    @Test
+    void budgetUsedUpOrNoAddOnIs402AndNeverReachesTheProvider() throws Exception {
+        stubClaude("{\"findings\":[]}");
+        tenant("spent", "{\"monthlyTokens\":1000,\"usedTokens\":1000}");
+        tenant("noaddon", "{\"monthlyTokens\":null,\"usedTokens\":0}");
+        String b = body("INBOUND", "[\"PHISHING\"]", EML);
+
+        HttpResponse<String> spent = call("spent", KEY, b);
+        assertThat(spent.statusCode()).isEqualTo(402);
+        assertThat(spent.body()).contains("BUDGET_EXHAUSTED");
+        HttpResponse<String> none = call("noaddon", KEY, b);
+        assertThat(none.statusCode()).isEqualTo(402);
+        assertThat(none.body()).contains("NO_AI_ADDON");
+        wm.verify(0, postRequestedFor(urlEqualTo("/v1/messages")));
+    }
+
+    @Test
+    void eachCallsTokensAreReportedWithTheTenantsKey() throws Exception {
+        stubClaude("{\"findings\":[]}");
+        tenant("metered", "{\"monthlyTokens\":100000,\"usedTokens\":10}");
+        assertThat(call("metered", KEY, body("INBOUND", "[\"PHISHING\"]", EML)).statusCode()).isEqualTo(200);
+
+        for (int i = 0; i < 50 && wm.findAll(postRequestedFor(urlEqualTo("/api/v1/customers/metered/ai-usage"))).isEmpty(); i++) {
+            Thread.sleep(50);
+        }
+        var reports = wm.findAll(postRequestedFor(urlEqualTo("/api/v1/customers/metered/ai-usage")));
+        assertThat(reports).hasSize(1);
+        assertThat(reports.getFirst().getHeader("X-API-Key")).isEqualTo(KEY);
+        assertThat(M.readTree(reports.getFirst().getBodyAsString()).path("inputTokens").asLong()).isEqualTo(50);
+        assertThat(M.readTree(reports.getFirst().getBodyAsString()).path("outputTokens").asLong()).isEqualTo(20);
+
+        String metrics = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/actuator/prometheus"))
+                .build(), HttpResponse.BodyHandlers.ofString()).body();
+        assertThat(metrics).contains("smtp_ai_requests_total{provider=\"anthropic\",result=\"ok\"}")
+                .contains("smtp_ai_tokens_total{tenant=\"metered\",type=\"input\"} 50.0")
+                .contains("smtp_ai_latency_seconds_count{provider=\"anthropic\",result=\"ok\"}");
     }
 
     @Test

@@ -149,6 +149,24 @@ class AuthorizationMatrixIntegrationTest {
             // ai-gateway (10a) verifies the key a proxy presented: that key alone passes.
             row(HttpMethod.GET, "/api/v1/customers/{customerId}/key-check", "/api/v1/customers/acme/key-check",
                     EnumSet.of(Caller.TENANT_KEY_OWN)),
+            // AI usage (10e): the gateway reads and reports with the tenant key; the portal reads.
+            row(HttpMethod.GET, "/api/v1/customers/{customerId}/ai-usage", "/api/v1/customers/acme/ai-usage",
+                    plus(OPERATOR_OR_OWN_USER, Caller.TENANT_KEY_OWN)),
+            row(HttpMethod.POST, "/api/v1/customers/{customerId}/ai-usage", "/api/v1/customers/acme/ai-usage",
+                    "{\"inputTokens\":1,\"outputTokens\":1}", EnumSet.of(Caller.TENANT_KEY_OWN)),
+            row(HttpMethod.PUT, "/admin/v1/tenants/{customerId}/ai-plan", "/admin/v1/tenants/acme/ai-plan",
+                    "{\"tier\":\"matrix\",\"monthlyTokens\":1000}", OPERATOR),
+            // Sender history (#96): the proxy asks and reports; people read the counts and erase.
+            row(HttpMethod.POST, "/api/v1/customers/{customerId}/sender-history/lookup",
+                    "/api/v1/customers/acme/sender-history/lookup",
+                    "{\"sender\":\"a@b.test\",\"recipients\":[\"c@example.com\"]}", EnumSet.of(Caller.TENANT_KEY_OWN)),
+            row(HttpMethod.POST, "/api/v1/customers/{customerId}/sender-history/observations",
+                    "/api/v1/customers/acme/sender-history/observations",
+                    "{\"external\":[\"a@b.test\"],\"internal\":[\"c@example.com\"]}", EnumSet.of(Caller.TENANT_KEY_OWN)),
+            row(HttpMethod.GET, "/api/v1/customers/{customerId}/sender-history", "/api/v1/customers/acme/sender-history",
+                    OPERATOR_OR_OWN_USER),
+            row(HttpMethod.DELETE, "/api/v1/customers/{customerId}/sender-history", "/api/v1/customers/acme/sender-history",
+                    OPERATOR_OR_OWN_USER),
 
             // policies
             row(HttpMethod.GET, "/api/v1/policies/{customerId}", "/api/v1/policies/acme",

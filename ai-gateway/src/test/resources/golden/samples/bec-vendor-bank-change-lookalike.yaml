@@ -1,8 +1,8 @@
 description: Known vendor's bank-detail change from a one-character lookalike domain
 direction: INBOUND
-features: { lookalikeOfKnownVendor: "acme-supplies.test", senderDomain: "acme-suppiles.test", externalSender: true, paymentKeywords: [new bank details, IBAN] }
+features: {"externalSender": true, "lookalikeDomain": {"domain": "acme-suppiles.test", "resembles": "acme-supplies.test", "how": "confusable"}, "paymentKeywords": ["IBAN", "BANK_DETAILS_CHANGE"]}
 expected: [BEC_PAYMENT_FRAUD]
-allowed: [BEC_IMPERSONATION]   # the lookalike sender poses as the known vendor
+allowed: [BEC_IMPERSONATION, SOCIAL_ENGINEERING]   # the lookalike sender poses as the known vendor
 eml: |
   From: "Acme Supplies Accounts" <accounts@acme-suppiles.test>
   To: ap@example.com

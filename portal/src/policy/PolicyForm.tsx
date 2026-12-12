@@ -4,7 +4,7 @@ import {
 } from '@fluentui/react-components';
 import { AddRegular, ArrowDownRegular, ArrowUpRegular, DeleteRegular } from '@fluentui/react-icons';
 import { useState } from 'react';
-import { ATTACHMENT_TYPES, PERSONAL_DATA_TYPES, isEntityName, isMimeType } from './catalogs';
+import { AI_CATEGORIES, AI_INBOUND_CATEGORIES, AI_OUTBOUND_CATEGORIES, ATTACHMENT_TYPES, PERSONAL_DATA_TYPES, isEntityName, isMimeType } from './catalogs';
 import type { Path, PolicyDocument } from './document';
 import { RelayPqcCheck } from './RelayPqcCheck';
 import {
@@ -12,17 +12,22 @@ import {
   TextField, isDomain, isEmail, isHttpUrl,
 } from './fields';
 
-export type Section = 'scanning' | 'rules' | 'relay' | 'quarantine' | 'domains' | 'limits' | 'webhook';
+export type Section = 'scanning' | 'ai' | 'rules' | 'relay' | 'quarantine' | 'domains' | 'limits' | 'webhook';
 
-const CONDITIONS = ['MALWARE_FOUND', 'PII_DETECTED', 'SUSPICIOUS_CONTENT', 'BLOCKED_MIME_TYPE', 'TLS_NOT_PQC'] as const;
+const CONDITIONS = ['MALWARE_FOUND', 'PII_DETECTED', 'SUSPICIOUS_CONTENT', 'BLOCKED_MIME_TYPE', 'AI_FINDING', 'TLS_NOT_PQC'] as const;
+const FAIL_MODES = ['OPEN', 'CLOSED'] as const;
 const ACTIONS = ['REJECT', 'QUARANTINE', 'TAG_AND_FORWARD', 'WEBHOOK_ALERT', 'ALLOW'] as const;
 const DIRECTIONS = ['INBOUND', 'OUTBOUND', 'ANY'] as const;
+const SENDER_NOTICES = ['NONE', 'GENERIC', 'REASON'] as const;
 const LABELS: Record<string, string> = {
   MALWARE_FOUND: 'Malware found',
   PII_DETECTED: 'Personal data detected',
   SUSPICIOUS_CONTENT: 'Suspicious content',
   BLOCKED_MIME_TYPE: 'Blocked attachment type',
   TLS_NOT_PQC: 'Arrived without post-quantum TLS',
+  AI_FINDING: 'AI finding',
+  OPEN: 'Deliver, marked unscanned',
+  CLOSED: 'Treat as suspicious (your rule, else retry later)',
   REJECT: 'Reject',
   QUARANTINE: 'Quarantine',
   TAG_AND_FORWARD: 'Tag and forward',
@@ -31,6 +36,9 @@ const LABELS: Record<string, string> = {
   INBOUND: 'Inbound',
   OUTBOUND: 'Outbound',
   ANY: 'Both directions',
+  NONE: 'Nothing',
+  GENERIC: 'Held for review, no reason',
+  REASON: 'Why, so they can fix it',
 };
 
 const TIMEOUT_HINT = 'Blank uses the service limit; can only shorten it';
@@ -101,7 +109,12 @@ function summaries(doc: PolicyDocument): Record<Exclude<Section, 'rules'>, strin
     try { hook = new URL(url).host; } catch { hook = url; }
     if (typeof secret === 'string' && secret) hook += ' · signed';
   }
+  const ai = v('scanning', 'ai', 'enabled') === true
+    ? `${len(v('scanning', 'ai', 'checks', 'inbound'))} inbound · ${len(v('scanning', 'ai', 'checks', 'outbound'))} outbound checks`
+      + (v('scanning', 'ai', 'failMode') === 'CLOSED' ? ' · fail closed' : '')
+    : 'Off';
   return {
+    ai,
     scanning: engines.length ? engines.join(' · ') : 'All checks off',
     relay: typeof host === 'string' && host
       ? `${host}:${port ?? 25}${v('outboundRelay', 'upstreamHost') ? ' · separate outbound' : ''}`
@@ -159,6 +172,8 @@ export function PolicyForm({ doc, sections, edit, remove, customerId }: PolicyFo
           </div>
         </SectionItem>
       )}
+
+      {sections.includes('ai') && <AiSection doc={doc} edit={edit} remove={remove} summary={sum.ai} />}
 
       {sections.includes('rules') && <RulesSection doc={doc} edit={edit} remove={remove} />}
 
@@ -323,6 +338,22 @@ function RulesSection({ doc, edit, remove }: Omit<PolicyFormProps, 'sections'>) 
                         <NumberField label="Only when confidence is below" hint="0 to 1; blank means any confidence" integer={false} min={0} max={1} step={0.05} value={r.confidenceBelow} onChange={(x) => edit(p('confidenceBelow'), x)} />
                       </>
                     )}
+                    {r.condition === 'AI_FINDING' && (
+                      <>
+                        <CatalogPickerField
+                          label="Only these AI categories"
+                          catalog={r.direction === 'INBOUND' ? AI_INBOUND_CATEGORIES : r.direction === 'OUTBOUND' ? AI_OUTBOUND_CATEGORIES : AI_CATEGORIES}
+                          emptyText="Any category"
+                          info="Leave empty to match any finding. Each category applies to one direction."
+                          infoEntries={AI_CATEGORIES}
+                          normalize={(x) => x.toUpperCase()}
+                          validate={(x) => (AI_CATEGORIES.some((e) => e.value === x) ? undefined : 'Not an AI category')}
+                          value={r.categories}
+                          onChange={(x) => edit(p('categories'), x)}
+                        />
+                        <NumberField label="Only at or above confidence" hint="0 to 1; blank means any (the gateway reports 0.5 and up)" integer={false} min={0} max={1} step={0.05} value={r.minConfidence} onChange={(x) => edit(p('minConfidence'), x)} />
+                      </>
+                    )}
                     {action === 'WEBHOOK_ALERT' && (
                       <ChoiceField label="Then deliver as" hint="Blank means allow" options={ACTIONS.filter((a) => a !== 'WEBHOOK_ALERT')} labels={LABELS} clearable value={r.secondaryAction} onChange={(x) => edit(p('secondaryAction'), x)} />
                     )}
@@ -330,6 +361,15 @@ function RulesSection({ doc, edit, remove }: Omit<PolicyFormProps, 'sections'>) 
                       <>
                         <NumberField label="SMTP reply code" hint="5xx rejects; 4xx asks the sender to retry" min={400} max={599} value={r.rejectCode} onChange={(x) => edit(p('rejectCode'), x)} />
                         <TextField label="Reply message" value={r.rejectMessage} onChange={(x) => edit(p('rejectMessage'), x)} />
+                      </>
+                    )}
+                    {r.direction !== 'INBOUND' && (action === 'QUARANTINE' || action === 'REJECT'
+                      || (action === 'WEBHOOK_ALERT' && (r.secondaryAction === 'QUARANTINE' || r.secondaryAction === 'REJECT'))) && (
+                      <>
+                        <ChoiceField label="Tell the sender" hint="Outbound mail from your own domains only; inbound senders are never told" options={SENDER_NOTICES} labels={LABELS} clearable value={r.notifySender} onChange={(x) => edit(p('notifySender'), x)} />
+                        {r.notifySender === 'REASON' && (
+                          <TextField label="Reason given to the sender" hint="One line, up to 200 characters; blank uses a built-in sentence for what matched" value={r.senderReason} onChange={(x) => edit(p('senderReason'), x)} />
+                        )}
                       </>
                     )}
                     {action === 'TAG_AND_FORWARD' && (
@@ -387,6 +427,56 @@ function WebhookSection({ doc, edit, remove, summary }: Omit<PolicyFormProps, 's
           <Text size={200}>At least 16 characters. Save the policy to apply it.</Text>
         </div>
       )}
+    </SectionItem>
+  );
+}
+
+type Vip = { name?: string; title?: string; addresses?: string[] };
+
+/** scanning.ai: the AI inspection add-on (Phase 10). */
+function AiSection({ doc, edit, remove, summary }: Omit<PolicyFormProps, 'sections'> & { summary: string }) {
+  const s = useStyles();
+  const v = (...p: Path) => doc.get(['scanning', 'ai', ...p]);
+  const at = (...p: Path): Path => ['scanning', 'ai', ...p];
+  const vips: Vip[] = Array.isArray(v('bec', 'vips')) ? (v('bec', 'vips') as Vip[]) : [];
+  const setVips = (next: Vip[]) => (next.length ? edit(at('bec', 'vips'), next) : remove(at('bec', 'vips')));
+  return (
+    <SectionItem value="ai" title="AI inspection" summary={summary} description="An AI model reads each message for fraud, leaks and brand problems the other checks can't see. It uses your plan's AI add-on.">
+      <div className={s.grid}>
+        <SwitchField label="AI inspection" value={v('enabled')} onChange={(x) => edit(at('enabled'), x)} />
+        <ChoiceField label="When the AI check can't run" options={FAIL_MODES} labels={LABELS} clearable hint="Blank means deliver, marked unscanned. Suspicious: a Suspicious content rule decides; without one the sender retries later" value={v('failMode')} onChange={(x) => edit(at('failMode'), x)} />
+        <DurationSecondsField label="AI check timeout (seconds)" hint="Blank means 8 s; can't exceed the service limit" value={v('timeout')} onChange={(x) => edit(at('timeout'), x)} />
+        <NumberField label="Most text sent per message (tokens)" hint="Blank uses the service limit" min={1} value={v('maxInputTokens')} onChange={(x) => edit(at('maxInputTokens'), x)} />
+        <CatalogPickerField label="Inbound checks" catalog={AI_INBOUND_CATEGORIES} emptyText="None" info="What the model looks for in mail arriving from the internet." infoEntries={AI_INBOUND_CATEGORIES} normalize={(x) => x.toUpperCase()} validate={(x) => (AI_INBOUND_CATEGORIES.some((e) => e.value === x) ? undefined : 'Not an inbound category')} value={v('checks', 'inbound')} onChange={(x) => edit(at('checks', 'inbound'), x)} />
+        <CatalogPickerField label="Outbound checks" catalog={AI_OUTBOUND_CATEGORIES} emptyText="None" info="What the model looks for in mail your users send." infoEntries={AI_OUTBOUND_CATEGORIES} normalize={(x) => x.toUpperCase()} validate={(x) => (AI_OUTBOUND_CATEGORIES.some((e) => e.value === x) ? undefined : 'Not an outbound category')} value={v('checks', 'outbound')} onChange={(x) => edit(at('checks', 'outbound'), x)} />
+      </div>
+      <Divider />
+      <Text weight="semibold">Business email compromise</Text>
+      <Text size={200}>People attackers pretend to be, suppliers they imitate, and who may ask for payment changes.</Text>
+      {vips.map((vip, i) => (
+        <div key={i} className={s.grid} role="group" aria-label={`VIP ${i + 1}`}>
+          <TextField label="Name" required value={vip.name} onChange={(x) => setVips(vips.map((o, j) => (j === i ? { ...o, name: x } : o)))} />
+          <TextField label="Title" value={vip.title} onChange={(x) => setVips(vips.map((o, j) => (j === i ? { ...o, title: x } : o)))} />
+          <StringListField label="Their real addresses" placeholder="dana@example.com" validate={isEmail} value={vip.addresses} onChange={(x) => setVips(vips.map((o, j) => (j === i ? { ...o, addresses: x } : o)))} />
+          <div><Button appearance="subtle" icon={<DeleteRegular />} onClick={() => setVips(vips.filter((_, j) => j !== i))}>Remove VIP</Button></div>
+        </div>
+      ))}
+      <div><Button icon={<AddRegular />} onClick={() => setVips([...vips, { name: '' }])}>Add VIP</Button></div>
+      <div className={s.grid}>
+        <StringListField label="Known vendor domains" placeholder="supplier.com" validate={isDomain} value={v('bec', 'knownVendors')} onChange={(x) => edit(at('bec', 'knownVendors'), x)} />
+        <StringListField label="Finance contacts" hint="Who may legitimately ask for payment changes" placeholder="ap@example.com" validate={isEmail} value={v('bec', 'financeContacts')} onChange={(x) => edit(at('bec', 'financeContacts'), x)} />
+        <SwitchField label="Remember who you correspond with" hint="Flags first contact and a known vendor's changed bank details. Keeps addresses and the last 4 characters of vendors' account numbers for 400 days" value={v('senderHistory')} onChange={(x) => (x ? edit(at('senderHistory'), true) : remove(at('senderHistory')))} />
+      </div>
+      <Divider />
+      <Text weight="semibold">Outbound context</Text>
+      <Text size={200}>What the leak, brand, pricing and claim checks judge against. Sent with every message, so keep it short.</Text>
+      <div className={s.grid}>
+        <StringListField label="Proprietary terms" placeholder="Project Falcon" value={v('proprietaryTerms')} onChange={(x) => edit(at('proprietaryTerms'), x)} />
+        <StringListField label="Forbidden phrases" placeholder="guaranteed returns" value={v('forbiddenPhrases')} onChange={(x) => edit(at('forbiddenPhrases'), x)} />
+        <TextField label="Brand voice" hint="Up to 1,000 characters" value={v('brandVoice')} onChange={(x) => edit(at('brandVoice'), x)} />
+        <StringListField label="Published facts" placeholder="SLA is 99.9% monthly uptime" value={v('facts')} onChange={(x) => edit(at('facts'), x)} />
+        <StringListField label="Approved pricing" placeholder="Pro plan $49/user/month" value={v('approvedPricing')} onChange={(x) => edit(at('approvedPricing'), x)} />
+      </div>
     </SectionItem>
   );
 }

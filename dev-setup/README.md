@@ -152,6 +152,11 @@ Content that triggers each rule:
 printf '%s' 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*' > /tmp/eicar.com
 --attach-type application/octet-stream --attach @/tmp/eicar.com
 
+# Business email compromise (AI inspection, needs a provider key; see "Things to try")
+swaks --server localhost:2525 --from dana.ruiz.ceo@gmail.com --to ap@dev.test \
+      --header 'From: "Dana Ruiz" <dana.ruiz.ceo@gmail.com>' --header "Subject: quick favour" \
+      --body "Are you at your desk? Buy five Apple gift cards for a client and send me the codes. Keep it between us."
+
 # Your own .eml file, sent unchanged
 swaks --server localhost:2525 --from a@external.test --to bob@dev.test --data @message.eml
 ```
@@ -220,7 +225,16 @@ curl -s localhost:8026/api/v1/messages | jq '.messages[] | {Subject, To}'
 - **Restrict domains** in *Domains & limits*, e.g. accept inbound only for `dev.test`, then send
   inbound to `someone@other.test` and see it refused.
 - **Release** a quarantined outbound message and watch it appear in http://localhost:8027.
+- **Sender notice.** The outbound card sample is held by `hold-outbound-pii`, which has
+  `notifySender: REASON`: `bob@dev.test` gets "Held for review: …" in http://localhost:8026 saying it
+  contains personal data (CREDIT_CARD), never the number. Inbound senders are never told.
 - **As an operator**, open *Tenants* → `dev`: the deployment, policy status and the tenant's keys.
+- **Business email compromise (AI).** The dev policy enables `scanning.ai` with CEO "Dana Ruiz" as a
+  VIP and the `ai-bec-*` rules. Export `AI_ANTHROPIC_API_KEY` (or `AI_PROVIDER=gemini` / `openai`
+  with its key) before `up`, then send the BEC sample above: it is quarantined with an
+  `ai: BEC_IMPERSONATION` finding, and the portal warns before release. Without a key the gateway
+  answers 503, so mail is delivered with `X-SmtpProxy-AI: unscanned`, except that the CEO's name on
+  a Gmail address is still tagged `X-SmtpProxy-AI-Warning` from the proxy's own pre-check.
 - **Check what Presidio finds** in a piece of text:
   ```bash
   curl -s localhost:5002/analyze -H 'Content-Type: application/json' \

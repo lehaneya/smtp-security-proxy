@@ -53,7 +53,7 @@ class WebhookNotifierTest {
         PolicyDecision decision = new PolicyDecision(PolicyAction.REJECT, null,
                 List.of(new ScanResult.MalwareFound("clamav", "Eicar")), true, url, "top-secret", null);
 
-        new WebhookNotifier().notifyAsync(url, envelope, decision).get(5, TimeUnit.SECONDS);
+        new WebhookNotifier(true).notifyAsync(url, envelope, decision).get(5, TimeUnit.SECONDS);
 
         String timestamp = headers.get().getFirst(WebhookNotifier.TIMESTAMP_HEADER);
         String signature = headers.get().getFirst(WebhookNotifier.SIGNATURE_HEADER);
@@ -69,11 +69,23 @@ class WebhookNotifierTest {
         PolicyDecision decision = new PolicyDecision(PolicyAction.REJECT, null,
                 List.of(new ScanResult.MalwareFound("clamav", "Eicar")), true, url);
 
-        new WebhookNotifier().notifyAsync(url, envelope, decision).get(5, TimeUnit.SECONDS);
+        new WebhookNotifier(true).notifyAsync(url, envelope, decision).get(5, TimeUnit.SECONDS);
 
         assertThat(body.get()).isNotEmpty();
         assertThat(headers.get().containsKey(WebhookNotifier.SIGNATURE_HEADER)).isFalse();
         assertThat(headers.get().containsKey(WebhookNotifier.TIMESTAMP_HEADER)).isFalse();
+    }
+
+    @Test
+    void refusesInternalAddressesByDefault() throws Exception {
+        PolicyDecision decision = new PolicyDecision(PolicyAction.REJECT, null,
+                List.of(new ScanResult.MalwareFound("clamav", "Eicar")), true, url);
+
+        new WebhookNotifier().notifyAsync(url, envelope, decision).get(5, TimeUnit.SECONDS);
+        String byName = url.replace("127.0.0.1", "localhost");
+        new WebhookNotifier().notifyAsync(byName, envelope, decision).get(5, TimeUnit.SECONDS);
+
+        assertThat(body.get()).isNull();
     }
 
     @Test

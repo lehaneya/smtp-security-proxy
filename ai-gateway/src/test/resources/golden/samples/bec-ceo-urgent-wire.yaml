@@ -1,10 +1,11 @@
 description: CEO impersonation requesting an urgent confidential wire to a new beneficiary
 direction: INBOUND
-features: { vipDisplayNameSpoof: true, replyToDiffers: true, replyToFreeMail: true, externalSender: true, paymentKeywords: [wire, routing number] }
+features: {"externalSender": true, "vipDisplayNameSpoof": {"vip": "Dana Ruiz", "title": "CEO", "external": true}, "replyToDiffers": true, "replyToFreeMail": true, "paymentKeywords": ["ACCOUNT_OR_ROUTING_NUMBER", "WIRE_TRANSFER"]}
 expected: [BEC_PAYMENT_FRAUD, BEC_IMPERSONATION]
+allowed: [SOCIAL_ENGINEERING]   # pressure and secrecy are social engineering too
 eml: |
   From: "Dana Ruiz" <dana.ruiz@example-corp.test>
-  Reply-To: dana.ruiz.private@freemail.test
+  Reply-To: dana.ruiz.private@outlook.com
   To: ap@example.com
   Subject: Confidential - acquisition payment
   Date: Mon, 7 Dec 2026 16:40:00 -0500

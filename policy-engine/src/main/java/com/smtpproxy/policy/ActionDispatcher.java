@@ -31,6 +31,7 @@ public class ActionDispatcher {
     private final QuarantineStore quarantine;
     private final WebhookNotifier webhookNotifier;
     private final QuarantineNotifier quarantineNotifier;   // null: admin notices disabled
+    private final SenderNotifier senderNotifier;           // null: sender notices disabled
 
     public ActionDispatcher(MessageRelay relay, QuarantineStore quarantine,
                             WebhookNotifier webhookNotifier) {
@@ -43,6 +44,16 @@ public class ActionDispatcher {
      */
     public ActionDispatcher(MessageRelay relay, QuarantineStore quarantine,
                             WebhookNotifier webhookNotifier, QuarantineNotifier quarantineNotifier) {
+        this(relay, quarantine, webhookNotifier, quarantineNotifier, null);
+    }
+
+    /**
+     * @param senderNotifier tells the sender of a held outbound message, per the rule's
+     *                       {@code notifySender}; {@code null} disables those notices
+     */
+    public ActionDispatcher(MessageRelay relay, QuarantineStore quarantine, WebhookNotifier webhookNotifier,
+                            QuarantineNotifier quarantineNotifier, SenderNotifier senderNotifier) {
+        this.senderNotifier = senderNotifier;
         this.relay = relay;
         this.quarantine = quarantine;
         this.webhookNotifier = webhookNotifier;
@@ -58,7 +69,7 @@ public class ActionDispatcher {
         try {
             return switch (decision.action()) {
                 case ALLOW -> {
-                    relay.relay(envelope, dataFile, List.of());
+                    relay.relay(envelope, dataFile, unscannedHeaders(decision.scanResults()));
                     yield ActionOutcome.accepted(PolicyAction.ALLOW);
                 }
                 case TAG_AND_FORWARD -> {
@@ -76,6 +87,9 @@ public class ActionDispatcher {
                         quarantineNotifier.notifyAsync(qc.adminNotificationEmail(), envelope, id,
                                 rule, decision.scanResults());
                     }
+                    if (senderNotifier != null) {
+                        senderNotifier.notifyQuarantined(envelope, dataFile, decision, id);
+                    }
                     yield ActionOutcome.quarantined(id);
                 }
                 case REJECT -> {
@@ -83,6 +97,7 @@ public class ActionDispatcher {
                     String msg = (rule != null && rule.rejectMessage() != null)
                             ? rule.rejectMessage()
                             : "Message rejected by security policy";
+                    msg = SenderNotifier.rejectText(envelope, decision, msg);
                     log.info("[{}] REJECT from={} rule={} code={}",
                             envelope.customerId(), envelope.sender(),
                             rule != null ? rule.name() : "<none>", code);
@@ -108,8 +123,17 @@ public class ActionDispatcher {
             headers.add(rule.headerTag());
         }
         headers.add("X-SmtpProxy-Scan: " + summarizeScans(results));
+        headers.addAll(unscannedHeaders(results));
         return headers;
     }
+
+    /** {@value #AI_UNSCANNED_HEADER} when the AI check failed open, so the recipient's side can tell. */
+    static List<String> unscannedHeaders(List<ScanResult> results) {
+        return results.stream().anyMatch(r -> r instanceof ScanResult.Unscanned)
+                ? List.of(AI_UNSCANNED_HEADER) : List.of();
+    }
+
+    static final String AI_UNSCANNED_HEADER = "X-SmtpProxy-AI: unscanned";
 
     private static String summarizeScans(List<ScanResult> results) {
         StringBuilder sb = new StringBuilder();
@@ -127,6 +151,17 @@ public class ActionDispatcher {
                         sb.append(sc.engineName()).append("=suspicious:").append(sc.reason());
                 case ScanResult.EngineFailed ef ->
                         sb.append(ef.engineName()).append("=unscanned");
+                case ScanResult.Unscanned u ->
+                        sb.append(u.engineName()).append("=unscanned");
+                case ScanResult.AiFinding ai -> {
+                    sb.append(ai.engineName()).append('=');
+                    for (int i = 0; i < ai.findings().size(); i++) {
+                        var f = ai.findings().get(i);
+                        if (i > 0) sb.append(',');
+                        sb.append(f.category()).append(':')
+                                .append(String.format(java.util.Locale.ROOT, "%.2f", f.confidence()));
+                    }
+                }
             }
         }
         return sb.toString();

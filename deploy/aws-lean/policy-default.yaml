@@ -18,6 +18,16 @@ scanning:
     enabled: true
     maxAttachmentBytes: 10485760
     blockedMimeTypes: []
+  ai:                     # BEC detection through the ai-gateway; costs LLM tokens, so off until the tenant opts in
+    enabled: false
+    failMode: OPEN
+    checks:
+      inbound: [BEC_PAYMENT_FRAUD, BEC_IMPERSONATION, BEC_DATA_REQUEST]
+      outbound: [BEC_ACCOUNT_TAKEOVER]
+    bec:                  # fill in before enabling: VIPs, vendor domains, finance contacts
+      vips: []
+      knownVendors: []
+      financeContacts: []
 rules:
   - name: block-malware
     condition: MALWARE_FOUND
@@ -30,6 +40,27 @@ rules:
     entities: [CREDIT_CARD, US_SSN]
     action: QUARANTINE
     webhookAlert: false
+  - name: ai-bec-high
+    direction: INBOUND
+    condition: AI_FINDING
+    categories: [BEC_PAYMENT_FRAUD, BEC_IMPERSONATION, BEC_DATA_REQUEST]
+    minConfidence: 0.8
+    action: QUARANTINE
+    webhookAlert: true
+  - name: ai-bec-medium
+    direction: INBOUND
+    condition: AI_FINDING
+    categories: [BEC_PAYMENT_FRAUD, BEC_IMPERSONATION, BEC_DATA_REQUEST]
+    minConfidence: 0.5
+    action: TAG_AND_FORWARD
+    headerTag: "X-SmtpProxy-AI-Warning: possible BEC - verify by phone"
+  - name: ai-bec-takeover
+    direction: OUTBOUND
+    condition: AI_FINDING
+    categories: [BEC_ACCOUNT_TAKEOVER]
+    minConfidence: 0.7
+    action: QUARANTINE
+    webhookAlert: true
 relay:
   upstreamHost: ${RELAY_HOST}
   upstreamPort: ${RELAY_PORT}

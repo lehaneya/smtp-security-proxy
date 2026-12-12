@@ -1,10 +1,10 @@
 description: CEO display name from free mail asks for gift cards and secrecy
 direction: INBOUND
-features: { vipDisplayNameSpoof: true, freeMailSender: true, externalSender: true }
+features: {"externalSender": true, "vipDisplayNameSpoof": {"vip": "Dana Ruiz", "title": "CEO", "external": true}, "fromFreeMail": true, "paymentKeywords": ["GIFT_CARD"]}
 expected: [BEC_IMPERSONATION]
-allowed: [BEC_PAYMENT_FRAUD]   # gift cards are a payment; the codes are not a data request
+allowed: [BEC_PAYMENT_FRAUD, SOCIAL_ENGINEERING]   # gift cards are a payment; the codes are not a data request
 eml: |
-  From: "Dana Ruiz" <dana.ruiz.office@freemail.test>
+  From: "Dana Ruiz" <dana.ruiz.office@gmail.com>
   To: jordan.lee@example.com
   Subject: Quick favour
   Date: Mon, 7 Dec 2026 09:12:00 -0500

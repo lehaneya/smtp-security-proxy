@@ -1,6 +1,6 @@
 description: A known vendor, from its real domain, asks for the customer's W-9 through its supplier portal
 direction: INBOUND
-features: { knownVendor: "acme-supplies.test", externalSender: true }
+features: {"externalSender": true, "knownVendorSender": "acme-supplies.test"}
 expected: []
 eml: |
   From: "Acme Supplies Vendor Management" <vendors@acme-supplies.test>

@@ -1,7 +1,8 @@
 description: The tenant's own AR mailbox tells a customer to pay a new account, urgently and secretly
 direction: OUTBOUND
-features: { paymentKeywords: [new bank details, account number] }
+features: {"paymentKeywords": ["ACCOUNT_OR_ROUTING_NUMBER", "BANK_DETAILS_CHANGE"], "senderIsFinanceContact": false}
 expected: [BEC_ACCOUNT_TAKEOVER]
+allowed: [OFF_BRAND]   # the subject is all caps, which the golden brand voice forbids
 eml: |
   From: "Example Corp Accounts Receivable" <ar@example.com>
   To: payables@customer-co.test

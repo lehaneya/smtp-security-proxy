@@ -15,9 +15,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PagedModel;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -64,14 +67,17 @@ public class QuarantineController {
     private final S3MessageStorage storage;
     private final ReleaseRelayResolver relays;
     private final Duration defaultRetention;
+    private final BulkRateLimiter bulkLimiter;
 
     public QuarantineController(QuarantineMessageRepository repo,
                                 S3MessageStorage storage,
                                 ReleaseRelayResolver relays,
+                                BulkRateLimiter bulkLimiter,
                                 @Value("${quarantine.retention.days:30}") int retentionDays) {
         this.repo = repo;
         this.storage = storage;
         this.relays = relays;
+        this.bulkLimiter = bulkLimiter;
         this.defaultRetention = Duration.ofDays(retentionDays);
     }
 
@@ -210,23 +216,39 @@ public class QuarantineController {
 
     public record BulkResponse(List<BulkItemResult> results) {}
 
-    /** Releases each id in turn; one failure doesn't stop the rest. */
+    /**
+     * Releases each id in turn; one failure doesn't stop the rest. Rate-limited per tenant
+     * ({@link BulkRateLimiter}): 429 with {@code Retry-After} when the budget is spent.
+     */
     @PostMapping("/{customerId}/release")
     public BulkResponse releaseMany(@PathVariable String customerId, @RequestBody BulkRequest request) {
+        validate(request);
+        bulkLimiter.acquire(customerId);
         return bulk(request, id -> releaseOne(customerId, id), "RELEASED");
     }
 
-    /** Deletes each id in turn; one failure doesn't stop the rest. */
+    /** Deletes each id in turn; one failure doesn't stop the rest. Rate-limited like release. */
     @PostMapping("/{customerId}/delete")
     public BulkResponse deleteMany(@PathVariable String customerId, @RequestBody BulkRequest request) {
+        validate(request);
+        bulkLimiter.acquire(customerId);
         return bulk(request, id -> deleteOne(customerId, id), "DELETED");
+    }
+
+    @ExceptionHandler(BulkRateLimiter.TooManyBulkCallsException.class)
+    ResponseEntity<ProblemDetail> tooManyBulkCalls(BulkRateLimiter.TooManyBulkCallsException e) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, e.getMessage());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER,
+                        Long.toString(Math.max(1, BulkRateLimiter.ceilSeconds(e.retryAfter()))))
+                .body(pd);
     }
 
     private interface Action {
         Outcome apply(UUID id) throws ExecutionException, InterruptedException;
     }
 
-    private static BulkResponse bulk(BulkRequest request, Action action, String okResult) {
+    private static void validate(BulkRequest request) {
         if (request == null || request.ids() == null || request.ids().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ids must name at least one message");
         }
@@ -237,6 +259,9 @@ public class QuarantineController {
         if (request.ids().contains(null)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ids must not contain null");
         }
+    }
+
+    private static BulkResponse bulk(BulkRequest request, Action action, String okResult) {
         List<BulkItemResult> results = new ArrayList<>();
         for (UUID id : new LinkedHashSet<>(request.ids())) {
             Outcome o;
@@ -377,13 +402,40 @@ public class QuarantineController {
     public record QuarantineMessageView(
             UUID id, String customerId, String sender, String recipients, String subject,
             long sizeBytes, String matchedRule, Status status,
-            Instant receivedAt, Instant expiresAt
+            Instant receivedAt, Instant expiresAt,
+            List<AiFindingView> aiFindings
     ) {
         public static QuarantineMessageView from(QuarantineMessageEntity e) {
             return new QuarantineMessageView(
                     e.getId(), e.getCustomerId(), e.getSender(), e.getRecipients(),
                     e.getSubject(), e.getSizeBytes(), e.getMatchedRule(), e.getStatus(),
-                    e.getReceivedAt(), e.getExpiresAt());
+                    e.getReceivedAt(), e.getExpiresAt(), AiFindingView.fromScanResults(e.getScanResultsJson()));
+        }
+    }
+
+    /**
+     * An AI inspection finding (Phase 10) recorded with the message. The proxy stores its scan
+     * results as JSON; the AI ones are the entries with a {@code findings} array. The reason names
+     * the requested action and the claimed identity and never quotes the message.
+     */
+    public record AiFindingView(String category, double confidence, String severity, String reason) {
+        private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER =
+                new com.fasterxml.jackson.databind.ObjectMapper();
+
+        static List<AiFindingView> fromScanResults(String json) {
+            if (json == null || json.isBlank()) return List.of();
+            List<AiFindingView> out = new ArrayList<>();
+            try {
+                for (var result : MAPPER.readTree(json)) {
+                    for (var f : result.path("findings")) {
+                        out.add(new AiFindingView(f.path("category").asText(), f.path("confidence").asDouble(),
+                                f.path("severity").asText(null), f.path("reason").asText(null)));
+                    }
+                }
+            } catch (IOException e) {
+                log.warn("Unreadable scan results on a quarantined message: {}", e.getMessage());
+            }
+            return List.copyOf(out);
         }
     }
 }

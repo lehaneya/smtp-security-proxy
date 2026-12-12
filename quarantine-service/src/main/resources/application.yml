@@ -54,6 +54,10 @@ quarantine:
     endpoint: ${QUARANTINE_S3_ENDPOINT:}
   retention:
     days: ${QUARANTINE_RETENTION_DAYS:30}
+  bulk:
+    # Bulk release/delete calls (up to 100 ids each) one tenant may make per minute, shared
+    # between release and delete; 0 turns the limit off.
+    max-per-minute: ${QUARANTINE_BULK_MAX_PER_MINUTE:10}
   relay:
     hostname: ${QUARANTINE_RELAY_HOSTNAME:quarantine-service}
     # Fallback upstream for releases when the tenant policy has no relay block (or no policy API).

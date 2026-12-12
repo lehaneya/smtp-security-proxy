@@ -74,6 +74,24 @@ class QuarantineNotifierTest {
     }
 
     @Test
+    void becNoticeNamesCategoryReasonAndAdvisesAPhoneCheck() {
+        QuarantineNotifier notifier = new QuarantineNotifier(new CapturingRelay(), "postmaster@proxy.test", tmp);
+        var finding = new ScanResult.AiFinding("ai", List.of(new ScanResult.AiFinding.Finding(
+                com.smtpproxy.common.ai.AiCategory.BEC_IMPERSONATION, 0.93,
+                com.smtpproxy.common.ai.AiSeverity.HIGH, "Gift card request; sender claims to be the CEO\nX: 1")));
+
+        String msg = notifier.buildMessage("sec@acme.test", quarantined, "q-1", rule, List.of(finding));
+
+        assertThat(msg).contains("ai: BEC_IMPERSONATION (confidence 0.93, HIGH): Gift card request; "
+                        + "sender claims to be the CEO X: 1")
+                .contains("by phone on a number you already have");
+
+        String plain = notifier.buildMessage("sec@acme.test", quarantined, "q-2", rule,
+                List.of(new ScanResult.MalwareFound("clamav", "Eicar")));
+        assertThat(plain).doesNotContain("by phone");
+    }
+
+    @Test
     void relayFailureIsSwallowed() throws Exception {
         MessageRelay failing = (env, file, headers) -> { throw new IOException("upstream down"); };
         QuarantineNotifier notifier = new QuarantineNotifier(failing, "postmaster@proxy.test", tmp);

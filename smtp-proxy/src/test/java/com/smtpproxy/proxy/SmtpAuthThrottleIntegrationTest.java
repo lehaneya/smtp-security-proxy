@@ -51,13 +51,46 @@ class SmtpAuthThrottleIntegrationTest {
         proxyThread = Thread.ofVirtual().start(() -> {
             try { proxyServer.start(); } catch (InterruptedException ignored) {}
         });
-        Thread.sleep(400);
+        awaitListening(SUB_PORT);
     }
 
+    /**
+     * Each test gets a fresh proxy (fresh throttle) on the same ports. Netty's graceful shutdown
+     * returns before the listening sockets close, so wait for them to be free, or the next test's
+     * bind fails and its client gets "Connection refused" (seen on CI).
+     */
     @AfterEach
-    void stopProxy() {
+    void stopProxy() throws Exception {
         proxyServer.shutdown();
         proxyThread.interrupt();
+        awaitFree(SMTP_PORT);
+        awaitFree(SUB_PORT);
+    }
+
+    private static void awaitListening(int port) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (System.currentTimeMillis() < deadline) {
+            try (java.net.Socket ignored = new java.net.Socket("localhost", port)) {
+                return;
+            } catch (java.io.IOException e) {
+                Thread.sleep(50);
+            }
+        }
+        throw new IllegalStateException("proxy did not start listening on " + port);
+    }
+
+    private static void awaitFree(int port) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 15_000;
+        while (System.currentTimeMillis() < deadline) {
+            try (java.net.ServerSocket s = new java.net.ServerSocket()) {
+                s.setReuseAddress(true);
+                s.bind(new java.net.InetSocketAddress(port));
+                return;
+            } catch (java.io.IOException e) {
+                Thread.sleep(50);
+            }
+        }
+        throw new IllegalStateException("port " + port + " still in use after shutdown");
     }
 
     @Test

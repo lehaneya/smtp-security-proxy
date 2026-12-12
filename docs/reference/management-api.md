@@ -9,7 +9,7 @@ management-api is the Spring Boot service that stores customers, policies, SMTP 
 | Key | Held by | Can do |
 |---|---|---|
 | Operator key (`MANAGEMENT_API_KEY`) | You and your sales tooling | Everything: customers, policies, tenant provisioning, tenant keys |
-| Tenant key (`smpk_…`) | One customer's smtp-proxy (Secret `policy-api-key` on EKS, `smtp-proxy-<customer>-policy-api-key` on lean) | `GET /api/v1/policies/<its own customer>`, `GET /api/v1/customers/<its own customer>/smtp-users/credentials` and `GET /api/v1/customers/<its own customer>/key-check` only. The proxy also presents it to the [ai-gateway](ai-gateway.md#authentication) |
+| Tenant key (`smpk_…`) | One customer's smtp-proxy (Secret `policy-api-key` on EKS, `smtp-proxy-<customer>-policy-api-key` on lean) | `GET /api/v1/policies/<its own customer>`, `GET /api/v1/customers/<its own customer>/smtp-users/credentials`, `GET /api/v1/customers/<its own customer>/key-check`, and `GET`/`POST /api/v1/customers/<its own customer>/ai-usage` only. The proxy also presents it to the [ai-gateway](ai-gateway.md#authentication) |
 | Policy-reader key (`MANAGEMENT_POLICY_READER_KEY`) | quarantine-service (`QUARANTINE_POLICY_API_KEY`) | `GET /api/v1/policies/<any customer>` only, to route releases. Lean creates it in SSM (`policy-reader-key`) and wires both services; on EKS set both env vars yourself |
 
 `MANAGEMENT_API_KEY` is required: it has no default, and management-api refuses to start without it. Keys are compared in constant time. The `QUARANTINE_API_KEY` that management-api sends to quarantine-service has no default either.
@@ -57,6 +57,57 @@ People log in to the portal with an OIDC identity provider (Cognito assumed) and
 - Cognito access tokens carry neither `aud` nor custom attributes. Add a pre-token-generation trigger (V2, which needs the Essentials feature plan) that copies `custom:customerId` into the access token as `customer_id`. Without it every customer user is `NONE`.
 - Use the access token, not the ID token, as the bearer token.
 
+## AI usage and budget
+
+The AI add-on (Phase 10e). The operator sets each tenant's tier and monthly token budget; the ai-gateway reads and reports usage with the tenant's key ([budgets](ai-gateway.md#budgets-and-metering)).
+
+```bash
+# operator: give acme the add-on (tier is a free label; monthlyTokens null removes the add-on)
+curl -X PUT -H "X-API-Key: $OPERATOR_KEY" -H 'Content-Type: application/json' \
+     --data '{"tier":"standard","monthlyTokens":2000000}' localhost:8080/admin/v1/tenants/acme/ai-plan
+# operator, portal user of acme, or acme's tenant key: this month (UTC)
+curl -H "X-API-Key: $OPERATOR_KEY" localhost:8080/api/v1/customers/acme/ai-usage
+# {"customerId":"acme","month":"2026-12","tier":"standard","monthlyTokens":2000000,"inputTokens":812004,
+#  "outputTokens":20311,"usedTokens":832315,"requests":1490,"percentUsed":41,"exhausted":false}
+```
+
+- `POST /api/v1/customers/{id}/ai-usage` with `{"inputTokens":…,"outputTokens":…}` adds one call (0 to 2,000,000 each). Only the tenant's own key may report; it can only add to its own meter.
+- No budget means no add-on: `exhausted` is true and the gateway refuses the tenant (`NO_AI_ADDON`).
+- When a report takes usage to 80% or 100% of the budget, the tenant's policy webhook gets one signed event per threshold per month:
+  `{"event":"ai_budget","customerId":"acme","percent":80,"month":"2026-12","usedTokens":1600123,"monthlyTokens":2000000,"exhausted":false,"timestamp":"…"}`.
+  It goes through the same address checks as the webhook test. Raising the budget re-arms the thresholds above the new level.
+- Changing the plan is audited as `AI_PLAN_UPDATE`. Usage rows are removed with the customer.
+- Operators can also set the plan from the portal: *Tenants → tenant → AI add-on*.
+
+## Sender history
+
+Who each tenant has exchanged delivered mail with, for the BEC checks (#96; what it is for and what is kept: [policy reference](policy.md#ai-inspection), "Sender history"). Kept in the tenant's schema only when its policy sets `scanning.ai.senderHistory`. Addresses travel in request bodies, never in URLs.
+
+```bash
+# the tenant's proxy (tenant key only): before the AI call on an inbound message
+curl -X POST -H "X-API-Key: $TENANT_KEY" -H 'Content-Type: application/json' \
+     --data '{"sender":"billing@acme-supplies.com","recipients":["ap@acme.com"],"senderDomain":"acme-supplies.com",
+              "replyToDomain":null,"vendor":"acme-supplies.com","payment":["IBAN:GB:5432"]}' \
+     localhost:8080/api/v1/customers/acme/sender-history/lookup
+# {"learning":false,"contactKnown":true,"senderDomainKnown":true,"replyToDomainKnown":null,"vendorPayment":"CHANGED"}
+
+# the tenant's proxy (tenant key only): after delivering a message with no AI finding → 204
+curl -X POST -H "X-API-Key: $TENANT_KEY" -H 'Content-Type: application/json' \
+     --data '{"external":["billing@acme-supplies.com"],"internal":["ap@acme.com"],"domains":["acme-supplies.com"],
+              "vendor":"acme-supplies.com","payment":["IBAN:GB:5432"]}' \
+     localhost:8080/api/v1/customers/acme/sender-history/observations
+
+# operator or a portal user of acme: counts, and erase (audited as SENDER_HISTORY_CLEAR)
+curl -H "X-API-Key: $OPERATOR_KEY" localhost:8080/api/v1/customers/acme/sender-history
+# {"startedAt":"2026-12-11T20:00:00Z","learning":true,"contacts":412,"domains":96,"vendorPaymentDetails":7,
+#  "warmupDays":14,"retentionDays":400}
+curl -X DELETE -H "X-API-Key: $OPERATOR_KEY" localhost:8080/api/v1/customers/acme/sender-history
+```
+
+- At most 50 addresses per list and 10 payment fingerprints; addresses are lower-cased. A fingerprint must look like `IBAN:GB:1234`, `ACCT:1234`, `ROUTING:1234` or `SORT:1234`; anything longer (a full number) is refused with 400.
+- `vendorPayment`: `KNOWN` when every fingerprint is on record for the vendor, `CHANGED` when one isn't, null when the vendor has none on record or none were asked about.
+- `learning` is true for `SENDER_HISTORY_WARMUP_DAYS` (default 14) after the first record, and after an erase. Rows not seen for `SENDER_HISTORY_RETENTION_DAYS` (default 400) are purged every `SENDER_HISTORY_PURGE_INTERVAL_HOURS` (default 24; 0 turns the purge off).
+
 ## SMTP AUTH users
 
 Submission-port users are managed per tenant in the management API. It stores only bcrypt hashes. The tenant's proxy fetches the usernames and hashes with its tenant key, on the same 60s ETag'd poll as the policy, and checks AUTH PLAIN/LOGIN against them locally.
@@ -97,7 +148,7 @@ What the portal relies on, beyond logins (Phase 9c):
 - **Webhook test send.** `POST /api/v1/policies/{id}/webhook/test` (operators and the tenant's users) sends one sample payload with `"test": true` to the saved policy's `webhook.url`, signed like a real alert when `webhook.secret` is set. It returns `{url, delivered, statusCode, error, signed, durationMs}`, never the receiver's body. It answers 409 when no webhook is saved and 429 (with `Retry-After`) when the tenant tested within `WEBHOOK_TEST_MIN_INTERVAL` (default `PT5S`).
   - The API connects from inside the cluster, so URLs resolving to loopback, private, link-local (cloud metadata), CGNAT or other internal addresses are refused. Redirects aren't followed.
   - `WEBHOOK_TEST_ALLOW_PRIVATE_ADDRESSES=true` lifts the address check; use it only in development.
-  - The check and the connection resolve the name separately, so DNS rebinding isn't caught. An egress NetworkPolicy on management-api is the real backstop.
+  - The check runs in the HTTP client's DNS resolver, on the addresses the request then connects to, so a name that resolves differently between check and connect (DNS rebinding) is refused too. The proxy's live webhooks use the same guard (`WebhookAddressGuard`).
 - **Relay post-quantum check.** `POST /api/v1/policies/{id}/relay/pqc-check` with `{"host": "...", "port": 25}` (operators and the tenant's users; port 0 or omitted means 25) is the pre-flight check for `requirePqcKeyExchange` (Phase 12g, #85). It takes the host from the body, so an unsaved edit can be checked.
   - It speaks SMTP up to STARTTLS and completes a TLS 1.3 handshake offering only the hybrid groups, with the certificate verified, then sends QUIT. No mail is sent.
   - When that fails, a second handshake with the usual groups reports what the host does support.

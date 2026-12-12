@@ -8,12 +8,14 @@ import com.smtpproxy.common.model.ScanResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.apache.hc.client5.http.classic.methods.HttpPost;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.io.entity.StringEntity;
+
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.Duration;
@@ -23,11 +25,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 /**
- * Async webhook notifier. Posts a JSON event payload to the customer's configured URL
- * using the JDK {@link HttpClient}. Failures are logged but never propagated to the
- * caller — webhook delivery is best-effort and must not block message processing.
+ * Async webhook notifier. Posts a JSON event payload to the customer's configured URL on a
+ * virtual thread. Failures are logged but never propagated to the caller — webhook delivery
+ * is best-effort and must not block message processing.
+ *
+ * <p>The URL comes from the tenant's policy, so it goes through {@link WebhookAddressGuard}:
+ * a URL whose host resolves to a loopback, private, link-local (cloud metadata) or otherwise
+ * internal address is not called, redirects are not followed and nothing is retried.
+ * {@code SMTP_WEBHOOK_ALLOW_PRIVATE_ADDRESSES=true} lifts the address check (development only).
  *
  * <p>When the policy's {@code webhook.secret} is set, each request is signed:
  * <pre>
@@ -48,17 +57,20 @@ public class WebhookNotifier {
     public static final String SIGNATURE_HEADER = "X-SmtpProxy-Signature";
     public static final String TIMESTAMP_HEADER = "X-SmtpProxy-Timestamp";
 
-    private final HttpClient httpClient;
-    private final Duration timeout;
+    private static final Executor SENDERS = Executors.newVirtualThreadPerTaskExecutor();
 
+    private final WebhookAddressGuard guard;
+    private final CloseableHttpClient httpClient;
+
+    /** Refuses internal addresses. */
     public WebhookNotifier() {
-        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(),
-                Duration.ofSeconds(10));
+        this(false);
     }
 
-    public WebhookNotifier(HttpClient httpClient, Duration timeout) {
-        this.httpClient = httpClient;
-        this.timeout = timeout;
+    /** @param allowPrivateAddresses lift the address check; development only */
+    public WebhookNotifier(boolean allowPrivateAddresses) {
+        this.guard = new WebhookAddressGuard(allowPrivateAddresses);
+        this.httpClient = guard.httpClient(Duration.ofSeconds(5), Duration.ofSeconds(10), 20);
     }
 
     public CompletableFuture<Void> notifyAsync(String url, EmailEnvelope envelope, PolicyDecision decision) {
@@ -67,36 +79,51 @@ public class WebhookNotifier {
                     envelope.customerId());
             return CompletableFuture.completedFuture(null);
         }
+        String customerId = envelope.customerId();
+        URI uri;
         try {
-            String body = JSON.writeValueAsString(buildPayload(envelope, decision));
-            HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(timeout)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
-            if (decision.webhookSecret() != null) {
-                String timestamp = Long.toString(Instant.now().getEpochSecond());
-                builder.header(TIMESTAMP_HEADER, timestamp)
-                        .header(SIGNATURE_HEADER, sign(decision.webhookSecret(), timestamp, body));
-            }
-            HttpRequest req = builder.build();
-            return httpClient.sendAsync(req, HttpResponse.BodyHandlers.discarding())
-                    .handle((resp, err) -> {
-                        if (err != null) {
-                            log.warn("[{}] Webhook POST to {} failed: {}",
-                                    envelope.customerId(), url, err.getMessage());
-                        } else if (resp.statusCode() >= 300) {
-                            log.warn("[{}] Webhook POST to {} returned {}",
-                                    envelope.customerId(), url, resp.statusCode());
-                        } else {
-                            log.debug("[{}] Webhook POST to {} delivered ({})",
-                                    envelope.customerId(), url, resp.statusCode());
-                        }
-                        return null;
-                    });
-        } catch (Exception e) {
-            log.warn("[{}] Failed to build webhook request: {}",
-                    envelope.customerId(), e.getMessage());
+            uri = URI.create(url);
+        } catch (IllegalArgumentException e) {
+            log.warn("[{}] Webhook URL is not valid — skipping", customerId);
             return CompletableFuture.completedFuture(null);
+        }
+        String body;
+        try {
+            body = JSON.writeValueAsString(buildPayload(envelope, decision));
+        } catch (Exception e) {
+            log.warn("[{}] Failed to build webhook request: {}", customerId, e.getMessage());
+            return CompletableFuture.completedFuture(null);
+        }
+        return CompletableFuture.runAsync(() -> send(customerId, uri, body, decision.webhookSecret()), SENDERS);
+    }
+
+    private void send(String customerId, URI uri, String body, String secret) {
+        // Checks scheme, credentials and the address up front for a clear log line; the
+        // client's resolver checks again on the address it actually connects to.
+        String refused = guard.refusal(uri);
+        if (refused != null) {
+            log.warn("[{}] Webhook POST to {} not sent: {}", customerId, uri.getHost(), refused);
+            return;
+        }
+        HttpPost post = new HttpPost(uri);
+        post.setEntity(new StringEntity(body, ContentType.APPLICATION_JSON));
+        if (secret != null) {
+            String timestamp = Long.toString(Instant.now().getEpochSecond());
+            post.setHeader(TIMESTAMP_HEADER, timestamp);
+            post.setHeader(SIGNATURE_HEADER, sign(secret, timestamp, body));
+        }
+        try {
+            int code = httpClient.execute(post, response -> response.getCode());
+            if (code >= 300) {
+                log.warn("[{}] Webhook POST to {} returned {}", customerId, uri.getHost(), code);
+            } else {
+                log.debug("[{}] Webhook POST to {} delivered ({})", customerId, uri.getHost(), code);
+            }
+        } catch (WebhookAddressGuard.RefusedAddressException e) {
+            log.warn("[{}] Webhook POST to {} not sent: {}", customerId, uri.getHost(),
+                    WebhookAddressGuard.PRIVATE_REFUSAL);
+        } catch (Exception e) {
+            log.warn("[{}] Webhook POST to {} failed: {}", customerId, uri.getHost(), e.toString());
         }
     }
 
@@ -153,6 +180,18 @@ public class WebhookNotifier {
                 m.put("reason", sc.reason());
             }
             case ScanResult.EngineFailed ignored -> m.put("verdict", "unscanned");
+            case ScanResult.Unscanned ignored -> m.put("verdict", "unscanned");
+            case ScanResult.AiFinding ai -> {
+                m.put("verdict", "ai");
+                m.put("findings", ai.findings().stream().map(f -> {
+                    Map<String, Object> fm = new LinkedHashMap<>();
+                    fm.put("category", f.category().name());
+                    fm.put("confidence", f.confidence());
+                    fm.put("severity", f.severity() != null ? f.severity().name() : null);
+                    fm.put("reason", f.reason());
+                    return fm;
+                }).toList());
+            }
         }
         return m;
     }

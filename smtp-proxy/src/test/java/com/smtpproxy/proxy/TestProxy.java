@@ -7,6 +7,7 @@ import com.smtpproxy.policy.InMemoryQuarantineStore;
 import com.smtpproxy.policy.PolicyEvaluator;
 import com.smtpproxy.policy.PolicyHolder;
 import com.smtpproxy.policy.QuarantineNotifier;
+import com.smtpproxy.policy.SenderNotifier;
 import com.smtpproxy.policy.WebhookNotifier;
 import com.smtpproxy.scan.ScanOrchestrator;
 
@@ -55,13 +56,14 @@ final class TestProxy implements AutoCloseable {
         ProxyConfig config = config(smtpPort, submissionPort, relayPort);
         SmtpRelayClient relay = relayClient(config);
         InMemoryQuarantineStore store = new InMemoryQuarantineStore(config.quarantineDir());
+        SmtpClientMessageRelay messageRelay = new SmtpClientMessageRelay(holder::current, config.hostname(), relay, null);
         ActionDispatcher dispatcher = new ActionDispatcher(
-                new SmtpClientMessageRelay(holder::current, config.hostname(), relay, null),
+                messageRelay,
                 store,
-                new WebhookNotifier(),
-                new QuarantineNotifier(
-                        new SmtpClientMessageRelay(holder::current, config.hostname(), relay, null),
-                        config.effectiveNotificationFrom(), config.tempDir()));
+                // Test webhooks listen on loopback, which the address guard refuses otherwise.
+                new WebhookNotifier(true),
+                new QuarantineNotifier(messageRelay, config.effectiveNotificationFrom(), config.tempDir()),
+                new SenderNotifier(messageRelay, config.effectiveNotificationFrom(), config.tempDir()));
         TestProxy p = new TestProxy(new SmtpProxyServer(config, relay, orchestrator, holder,
                 new PolicyEvaluator(), dispatcher), store);
         p.awaitListening(smtpPort);

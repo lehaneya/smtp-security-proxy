@@ -4,3 +4,16 @@ bec:
     - { name: "Sam Patel", title: "CFO", addresses: ["sam.patel@example.com"] }
   knownVendors: ["acme-supplies.test", "payroll-co.test"]
   financeContacts: ["ap@example.com", "sam.patel@example.com"]
+proprietaryTerms: ["Project Falcon", "falcon-core", "Harbor pricing model"]
+forbiddenPhrases: ["guaranteed returns", "risk-free", "best in the world"]
+brandVoice: "Friendly, plain English, calm and precise. No hype, no exclamation marks, no slang, no all-caps."
+facts:
+  - "Support hours are 9am to 5pm Eastern, Monday to Friday"
+  - "The uptime SLA is 99.9% per calendar month"
+  - "Data is hosted in Canada (AWS ca-central-1)"
+  - "We are SOC 2 Type II audited; we are not ISO 27001 certified"
+approvedPricing:
+  - "Standard plan: $29 per user per month"
+  - "Pro plan: $49 per user per month"
+  - "Annual billing: up to 15% discount"
+  - "Non-profits: 20% discount on any plan"

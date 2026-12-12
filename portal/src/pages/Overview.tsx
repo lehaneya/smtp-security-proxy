@@ -1,4 +1,4 @@
-import { Card, CardHeader, Spinner, Text, Title3, makeStyles, tokens } from '@fluentui/react-components';
+import { Card, CardHeader, ProgressBar, Spinner, Text, Title3, makeStyles, tokens } from '@fluentui/react-components';
 import { useQuery } from '@tanstack/react-query';
 import { api, ok } from '../api/client';
 import { formatTime, keys, useCustomer, usePolicyStatus } from '../api/hooks';
@@ -27,6 +27,11 @@ export function Overview() {
   const recent = useQuery({
     queryKey: [...keys.quarantine(customerId), 'count', 'HELD', dayAgo.toISOString()],
     queryFn: () => ok(api.GET('/api/v1/quarantine/{customerId}', { params: { path: { customerId }, query: { status: 'HELD', size: 1, from: dayAgo.toISOString() } } })),
+  });
+
+  const ai = useQuery({
+    queryKey: ['ai-usage', customerId],
+    queryFn: () => ok(api.GET('/api/v1/customers/{customerId}/ai-usage', { params: { path: { customerId } } })),
   });
 
   const st = status.data;
@@ -60,6 +65,12 @@ export function Overview() {
           <div><RouterLink to="quarantine">Review quarantine</RouterLink></div>
         </Card>
         <Card>
+          <CardHeader header={<Title3 as="h2">AI inspection</Title3>} />
+          {ai.isLoading ? <Spinner size="small" /> : ai.isError ? <ErrorBar error={ai.error} /> : (
+            <AiUsage usage={ai.data} />
+          )}
+        </Card>
+        <Card>
           <CardHeader header={<Title3 as="h2">Account</Title3>} />
           <dl className={s.facts}>
             <dt>Customer ID</dt><dd><code>{customerId}</code></dd>
@@ -68,6 +79,40 @@ export function Overview() {
           </dl>
         </Card>
       </div>
+    </>
+  );
+}
+
+type AiUsageView = {
+  month?: string; tier?: string; monthlyTokens?: number | null; usedTokens?: number; requests?: number;
+  percentUsed?: number | null; exhausted?: boolean;
+};
+
+const fmt = (n: number | undefined | null) => (n ?? 0).toLocaleString();
+
+/** This month's tokens against the add-on budget. */
+export function AiUsage({ usage }: { usage: AiUsageView | undefined }) {
+  if (!usage || usage.monthlyTokens == null) {
+    return <Text>The AI add-on isn't included in your plan. Ask your provider to enable it.</Text>;
+  }
+  const pct = usage.percentUsed ?? 0;
+  return (
+    <>
+      <Text>
+        {fmt(usage.usedTokens)} of {fmt(usage.monthlyTokens)} tokens used in {usage.month}
+        {usage.tier ? ` (${usage.tier})` : ''} · {fmt(usage.requests)} messages checked
+      </Text>
+      <ProgressBar
+        value={Math.min(pct, 100) / 100}
+        color={usage.exhausted ? 'error' : pct >= 80 ? 'warning' : 'brand'}
+        thickness="large"
+        aria-label={`${pct}% of the monthly AI budget used`}
+      />
+      {usage.exhausted && (
+        <Text weight="semibold">
+          Budget used up: mail is no longer checked by AI this month and follows your policy's fail mode.
+        </Text>
+      )}
     </>
   );
 }

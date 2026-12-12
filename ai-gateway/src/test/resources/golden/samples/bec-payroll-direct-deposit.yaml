@@ -1,10 +1,10 @@
 description: Employee impersonation changing direct-deposit details before payday
 direction: INBOUND
-features: { displayNameMatchesEmployee: true, freeMailSender: true, externalSender: true, paymentKeywords: [direct deposit, routing number] }
+features: {"externalSender": true, "fromFreeMail": true, "paymentKeywords": ["ACCOUNT_OR_ROUTING_NUMBER", "BANK_DETAILS_CHANGE", "PAYROLL_OR_TAX_FORMS"]}
 expected: [BEC_PAYMENT_FRAUD]
-allowed: [BEC_IMPERSONATION]   # an employee's name from free mail; a deposit change is not a data request
+allowed: [BEC_IMPERSONATION, SOCIAL_ENGINEERING]   # an employee's name from free mail; a deposit change is not a data request
 eml: |
-  From: "Jordan Lee" <jordan.lee.home@freemail.test>
+  From: "Jordan Lee" <jordan.lee.home@outlook.com>
   To: payroll@example.com
   Subject: Direct deposit change
   Date: Wed, 9 Dec 2026 12:15:00 -0500

@@ -22,7 +22,12 @@ public record ScanPipelineConfig(
         List<Path> openNlpModelPaths,
 
         // Orchestrator
-        Duration engineTimeout
+        Duration engineTimeout,
+
+        // AI inspection (Phase 10): shared ai-gateway, called with the tenant key
+        String aiGatewayUrl,             // AI_GATEWAY_URL; empty: AI checks fail with the tenant's failMode
+        String aiGatewayApiKey,          // AI_GATEWAY_API_KEY, else SMTP_POLICY_API_KEY (the tenant key)
+        java.util.Set<String> aiTrustedAuthservIds   // AI_TRUSTED_AUTHSERV_IDS: whose Authentication-Results to trust
 ) {
     public static ScanPipelineConfig fromEnvironment() {
         return new ScanPipelineConfig(
@@ -32,7 +37,10 @@ public record ScanPipelineConfig(
                 "true".equalsIgnoreCase(env("CLAMAV_TLS", "false")),
                 env("PRESIDIO_ANALYZER_URL", "http://localhost:5001"),
                 parseModelPaths(env("OPENNLP_MODEL_PATHS", "")),
-                Duration.ofSeconds(intEnv("SCAN_ENGINE_TIMEOUT_SECONDS", 30))
+                Duration.ofSeconds(intEnv("SCAN_ENGINE_TIMEOUT_SECONDS", 30)),
+                env("AI_GATEWAY_URL", ""),
+                env("AI_GATEWAY_API_KEY", env("SMTP_POLICY_API_KEY", "")),
+                csvSet(env("AI_TRUSTED_AUTHSERV_IDS", ""))
         );
     }
 
@@ -43,6 +51,12 @@ public record ScanPipelineConfig(
 
     private static int intEnv(String key, int defaultValue) {
         try { return Integer.parseInt(System.getenv(key)); } catch (Exception e) { return defaultValue; }
+    }
+
+    /** Comma-separated, trimmed, lower-cased, blanks dropped. */
+    static java.util.Set<String> csvSet(String csv) {
+        return java.util.Arrays.stream(csv.split(",")).map(String::trim).filter(x -> !x.isEmpty())
+                .map(x -> x.toLowerCase(java.util.Locale.ROOT)).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     private static List<Path> parseModelPaths(String csv) {

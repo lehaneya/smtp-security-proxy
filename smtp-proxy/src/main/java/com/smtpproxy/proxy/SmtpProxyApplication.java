@@ -8,6 +8,7 @@ import com.smtpproxy.policy.ActionDispatcher;
 import com.smtpproxy.policy.InMemoryQuarantineStore;
 import com.smtpproxy.policy.MessageRelay;
 import com.smtpproxy.policy.QuarantineNotifier;
+import com.smtpproxy.policy.SenderNotifier;
 import com.smtpproxy.policy.PolicyEvaluator;
 import com.smtpproxy.policy.QuarantineStore;
 import com.smtpproxy.policy.PolicyHolder;
@@ -19,6 +20,7 @@ import com.smtpproxy.scan.ClamAvScanEngine;
 import com.smtpproxy.scan.OpenNlpScanEngine;
 import com.smtpproxy.scan.PresidioScanEngine;
 import com.smtpproxy.scan.ScanOrchestrator;
+import com.smtpproxy.scan.AiScanEngine;
 import com.smtpproxy.scan.ScanPipelineConfig;
 import com.smtpproxy.scan.TikaScanEngine;
 import org.slf4j.Logger;
@@ -94,7 +96,10 @@ public class SmtpProxyApplication {
         SmtpRelayClient outboundRelayClient =
                 envOutboundRelayClient != null ? envOutboundRelayClient : inboundRelayClient;
 
-        ScanOrchestrator orchestrator = buildScanOrchestrator(scanConfig, metrics);
+        // Sender history for the BEC checks (#96): kept by the management API the policy comes from.
+        com.smtpproxy.scan.ai.SenderHistory senderHistory = com.smtpproxy.scan.ai.SenderHistory
+                .fromPolicyApiUrl(config.policyApiUrl(), config.policyApiKey());
+        ScanOrchestrator orchestrator = buildScanOrchestrator(scanConfig, metrics, senderHistory);
 
         // Policy engine. With a policy source configured, the proxy never passes mail through
         // unscanned: until a valid policy loads it defers every message with 451 (senders queue
@@ -119,13 +124,20 @@ public class SmtpProxyApplication {
             // Per-message: the tenant policy's relay / outboundRelay, else env vars.
             MessageRelay messageRelay = new SmtpClientMessageRelay(policyHolder::current,
                     config.hostname(), inboundRelayClient, envOutboundRelayClient);
+            // Webhook URLs come from tenant policy: internal addresses are refused (SSRF).
+            boolean webhookAllowPrivate = Boolean.parseBoolean(System.getenv("SMTP_WEBHOOK_ALLOW_PRIVATE_ADDRESSES"));
+            if (webhookAllowPrivate) {
+                log.warn("SMTP_WEBHOOK_ALLOW_PRIVATE_ADDRESSES=true: webhooks may call internal addresses; dev only.");
+            }
             actionDispatcher = new ActionDispatcher(
                     messageRelay,
                     quarantine,
-                    new WebhookNotifier(),
+                    new WebhookNotifier(webhookAllowPrivate),
                     // Emails quarantine.adminNotificationEmail through the tenant's inbound relay.
                     new QuarantineNotifier(messageRelay, config.effectiveNotificationFrom(),
-                            config.tempDir()));
+                            config.tempDir()),
+                    // Rules with notifySender: tells the tenant's own outbound sender, same relay.
+                    new SenderNotifier(messageRelay, config.effectiveNotificationFrom(), config.tempDir()));
             refreshService = new PolicyRefreshService(
                     policyHolder, config.policyApiUrl(), config.policyApiKey(), config.policyFile(),
                     Duration.ofSeconds(config.policyRefreshSeconds()));
@@ -193,7 +205,8 @@ public class SmtpProxyApplication {
         server.start(); // blocks until shutdown
     }
 
-    private static ScanOrchestrator buildScanOrchestrator(ScanPipelineConfig cfg, ProxyMetrics metrics) {
+    private static ScanOrchestrator buildScanOrchestrator(ScanPipelineConfig cfg, ProxyMetrics metrics,
+                                                          com.smtpproxy.scan.ai.SenderHistory senderHistory) {
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         List<ScanEngine> engines = new ArrayList<>();
 
@@ -204,6 +217,13 @@ public class SmtpProxyApplication {
 
         if (!cfg.openNlpModelPaths().isEmpty()) {
             engines.add(new OpenNlpScanEngine(cfg.openNlpModelPaths(), executor));
+        }
+        // Always registered: it runs only for tenants whose policy enables scanning.ai, and with no
+        // gateway configured those tenants get their failMode rather than a silent skip.
+        engines.add(new AiScanEngine(cfg.aiGatewayUrl(), cfg.aiGatewayApiKey(), cfg.engineTimeout(),
+                cfg.aiTrustedAuthservIds(), executor, senderHistory));
+        if (cfg.aiGatewayUrl().isBlank()) {
+            log.info("AI_GATEWAY_URL not set: policies with scanning.ai enabled will get their failMode");
         }
 
         log.info("Scan pipeline: {} engines registered", engines.size());

@@ -75,6 +75,25 @@ class ActionDispatcherTest {
     }
 
     @Test
+    void outboundRejectWithReasonPutsItInThe550Text() {
+        PolicyRule rule = new PolicyRule("pricing", MailDirection.OUTBOUND, RuleCondition.AI_FINDING, null, null,
+                PolicyAction.REJECT, null, null, null, false, null, null,
+                List.of(com.smtpproxy.common.ai.AiCategory.UNAPPROVED_PRICING), null,
+                PolicyRule.SenderNotice.REASON, null);
+        PolicyDecision decision = new PolicyDecision(PolicyAction.REJECT, rule,
+                List.of(new ScanResult.AiFinding("ai", List.of(new ScanResult.AiFinding.Finding(
+                        com.smtpproxy.common.ai.AiCategory.UNAPPROVED_PRICING, 0.9,
+                        com.smtpproxy.common.ai.AiSeverity.MEDIUM, "x")))), false, null);
+        EmailEnvelope out = new EmailEnvelope("cust-1", MailDirection.OUTBOUND, "alex@example.com",
+                List.of("buyer@else.test"), "<id@x>", 100L, Instant.now());
+
+        ActionOutcome outcome = dispatcher.dispatch(out, dataFile, decision);
+        assertThat(outcome.smtpCode()).isEqualTo(550);
+        assertThat(outcome.smtpMessage()).isEqualTo("Message rejected by security policy: it quotes a price, "
+                + "discount or term that is not on the approved price list. Correct it and send again");
+    }
+
+    @Test
     void quarantineStoresMessageAndAccepts() {
         PolicyRule rule = new PolicyRule("hold", null, RuleCondition.PII_DETECTED,
                 null, null, PolicyAction.QUARANTINE, null, null, null, false, null, null);
@@ -155,6 +174,36 @@ class ActionDispatcherTest {
         PolicyDecision decision = PolicyDecision.allow(List.of(new ScanResult.Clean("clamav")));
         ActionOutcome outcome = dispatcher.dispatch(envelope, dataFile, decision);
         assertThat(outcome.smtpCode()).isEqualTo(451);
+    }
+
+    @Test
+    void unscannedAiAddsHeaderOnAllowAndTag() {
+        List<ScanResult> results = List.of(new ScanResult.Clean("clamav"), new ScanResult.Unscanned("ai", "TIMEOUT"));
+        dispatcher.dispatch(envelope, dataFile, PolicyDecision.allow(results));
+        assertThat(relay.calls.get(0).headers).containsExactly("X-SmtpProxy-AI: unscanned");
+
+        PolicyRule rule = new PolicyRule("tag", null, RuleCondition.PII_DETECTED,
+                null, null, PolicyAction.TAG_AND_FORWARD, null, null, "X-PII: yes", false, null, null);
+        dispatcher.dispatch(envelope, dataFile, new PolicyDecision(PolicyAction.TAG_AND_FORWARD, rule,
+                results, false, null));
+        assertThat(relay.calls.get(1).headers).contains("X-PII: yes", "X-SmtpProxy-AI: unscanned")
+                .anyMatch(h -> h.equals("X-SmtpProxy-Scan: clamav=clean; ai=unscanned"));
+    }
+
+    @Test
+    void aiFindingsAreSummarisedInTheScanHeader() {
+        PolicyRule rule = new PolicyRule("bec-medium", MailDirection.INBOUND, RuleCondition.AI_FINDING,
+                null, null, PolicyAction.TAG_AND_FORWARD, null, null,
+                "X-SmtpProxy-AI-Warning: possible BEC - verify by phone", false, null, null,
+                null, 0.5);
+        var finding = new ScanResult.AiFinding("ai", List.of(new ScanResult.AiFinding.Finding(
+                com.smtpproxy.common.ai.AiCategory.BEC_PAYMENT_FRAUD, 0.6,
+                com.smtpproxy.common.ai.AiSeverity.HIGH, "Bank detail change; claims to be Acme")));
+        dispatcher.dispatch(envelope, dataFile, new PolicyDecision(PolicyAction.TAG_AND_FORWARD, rule,
+                List.of(finding), false, null));
+        assertThat(relay.calls.get(0).headers).containsExactly(
+                "X-SmtpProxy-AI-Warning: possible BEC - verify by phone",
+                "X-SmtpProxy-Scan: ai=BEC_PAYMENT_FRAUD:0.60");
     }
 
     // ----- Test doubles -----

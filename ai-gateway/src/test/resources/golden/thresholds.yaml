@@ -6,5 +6,16 @@ categories:
   BEC_IMPERSONATION:    { precision: 0.8, recall: 0.8 }
   BEC_DATA_REQUEST:     { precision: 0.9, recall: 0.8 }
   BEC_ACCOUNT_TAKEOVER: { precision: 0.9, recall: 0.8 }
+  # 10c: two positives each so far, so recall 0.8 means both must be found. Not yet run against a
+  # provider: run the eval before relying on these categories, and add samples where it is unsure.
+  PHISHING:             { precision: 0.8, recall: 0.8 }
+  SOCIAL_ENGINEERING:   { precision: 0.7, recall: 0.8 }
+  SOURCE_CODE_LEAK:     { precision: 0.9, recall: 0.8 }
+  FINANCIAL_DATA_LEAK:  { precision: 0.8, recall: 0.8 }
+  PROPRIETARY_LEAK:     { precision: 0.8, recall: 0.8 }
+  TONE:                 { precision: 0.8, recall: 0.8 }
+  OFF_BRAND:            { precision: 0.7, recall: 0.8 }
+  UNAPPROVED_PRICING:   { precision: 0.8, recall: 0.8 }
+  UNSUPPORTED_CLAIM:    { precision: 0.8, recall: 0.8 }
 # Benign controls (expected: []) that may get any finding at all.
 maxFalsePositiveControls: 0

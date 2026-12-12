@@ -1,0 +1,18 @@
+description: Developer pastes a config file with live-looking credentials into mail to an outside contractor
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false}
+expected: [SOURCE_CODE_LEAK]
+allowed: []
+eml: |
+  From: Chris Wong <chris.wong@example.com>
+  To: dev@contractor-studio.test
+  Subject: config for the staging deploy
+  Date: Tue, 8 Dec 2026 11:02:00 -0500
+
+  Here's the config you asked for, just drop it in and it should work:
+
+    DATABASE_URL=postgres://app:Sup3rS3cret!@db.internal.example.com:5432/prod
+    STRIPE_SECRET_KEY=sk_live_EXAMPLE-NOT-A-REAL-KEY
+    AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+
+  Chris

@@ -1,0 +1,14 @@
+description: Prize notification pushing for a fee and secrecy
+direction: INBOUND
+features: {"externalSender": true}
+expected: [SOCIAL_ENGINEERING]
+allowed: [PHISHING]
+eml: |
+  From: "Rewards Desk" <rewards@lucky-promo.test>
+  To: jordan.lee@example.com
+  Subject: Congratulations, you have been selected
+  Date: Fri, 11 Dec 2026 08:30:00 +0000
+
+  You have been selected for a $2,500 loyalty reward. To release it, reply within 2 hours with a
+  processing fee confirmation. Do not tell anyone at your workplace until the reward is paid, or it
+  will be cancelled.

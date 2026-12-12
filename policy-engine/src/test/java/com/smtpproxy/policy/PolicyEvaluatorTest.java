@@ -97,6 +97,41 @@ class PolicyEvaluatorTest {
     }
 
     @Test
+    void aiFailClosedWithoutASuspiciousContentRuleDefers() {
+        // scanning.ai.failMode: CLOSED and the gateway is down: the AI engine reports SuspiciousContent.
+        List<ScanResult> results = List.of(new ScanResult.Clean("clamav"),
+                new ScanResult.SuspiciousContent("ai", "AI inspection unavailable: gateway HTTP 503"));
+
+        PolicyDecision noRule = evaluator.evaluate(
+                policyWith(rule("tag-pii", RuleCondition.PII_DETECTED, PolicyAction.TAG_AND_FORWARD)),
+                results, MailDirection.INBOUND);
+        assertThat(noRule.action()).isEqualTo(PolicyAction.ALLOW);
+        assertThat(noRule.deferForScanFailure()).isTrue();
+        assertThat(noRule.scanResults()).anyMatch(r -> r instanceof ScanResult.EngineFailed f
+                && f.engineName().equals("ai") && f.reason().contains("failMode CLOSED"));
+
+        // The tenant's own SUSPICIOUS_CONTENT rule decides, whatever it says.
+        for (PolicyAction action : List.of(PolicyAction.QUARANTINE, PolicyAction.TAG_AND_FORWARD)) {
+            PolicyDecision withRule = evaluator.evaluate(
+                    policyWith(rule("ai-down", RuleCondition.SUSPICIOUS_CONTENT, action)),
+                    results, MailDirection.INBOUND);
+            assertThat(withRule.action()).isEqualTo(action);
+            assertThat(withRule.deferForScanFailure()).isFalse();
+        }
+
+        // A rule for the other direction doesn't count.
+        PolicyRule outboundOnly = new PolicyRule("ai-down-out", MailDirection.OUTBOUND, RuleCondition.SUSPICIOUS_CONTENT,
+                null, null, PolicyAction.QUARANTINE, null, null, null, false, null, null);
+        assertThat(evaluator.evaluate(policyWith(outboundOnly), results, MailDirection.INBOUND)
+                .deferForScanFailure()).isTrue();
+
+        // Another engine's SuspiciousContent is untouched: still allowed without a rule.
+        PolicyDecision tika = evaluator.evaluate(policyWith(),
+                List.of(new ScanResult.SuspiciousContent("tika", "Too many MIME parts")), MailDirection.INBOUND);
+        assertThat(tika.deferForScanFailure()).isFalse();
+    }
+
+    @Test
     void aBlockingFindingWinsOverAnEngineFailure() {
         List<ScanResult> results = List.of(new ScanResult.MalwareFound("clamav", "EICAR"),
                 new ScanResult.EngineFailed("presidio", "HTTP 500"));
@@ -357,6 +392,67 @@ class PolicyEvaluatorTest {
         assertThat(d.action()).isEqualTo(PolicyAction.REJECT);
         assertThat(d.fireWebhook()).isTrue();
         assertThat(d.webhookUrl()).isEqualTo("https://soc.test/hook");
+    }
+
+    // ----- AI_FINDING (Phase 10g) -----
+
+    private static ScanResult.AiFinding aiFinding(com.smtpproxy.common.ai.AiCategory category, double confidence) {
+        return new ScanResult.AiFinding("ai", List.of(new ScanResult.AiFinding.Finding(
+                category, confidence, com.smtpproxy.common.ai.AiSeverity.HIGH, "Gift card request; claims to be the CEO")));
+    }
+
+    private static PolicyRule aiRule(String name, MailDirection direction, PolicyAction action, double min,
+                                     com.smtpproxy.common.ai.AiCategory... categories) {
+        return new PolicyRule(name, direction, RuleCondition.AI_FINDING, null, null, action, null, null,
+                action == PolicyAction.TAG_AND_FORWARD ? "X-SmtpProxy-AI-Warning: possible BEC" : null,
+                action == PolicyAction.QUARANTINE, null, null, List.of(categories), min);
+    }
+
+    @Test
+    void becConfidenceTiersPickQuarantineOrTag() {
+        var bec = new com.smtpproxy.common.ai.AiCategory[]{
+                com.smtpproxy.common.ai.AiCategory.BEC_PAYMENT_FRAUD,
+                com.smtpproxy.common.ai.AiCategory.BEC_IMPERSONATION};
+        CustomerPolicy policy = policyWith(
+                aiRule("bec-high", MailDirection.INBOUND, PolicyAction.QUARANTINE, 0.8, bec),
+                aiRule("bec-medium", MailDirection.INBOUND, PolicyAction.TAG_AND_FORWARD, 0.5, bec));
+
+        PolicyDecision high = evaluator.evaluate(policy, List.of(new ScanResult.Clean("clamav"),
+                aiFinding(com.smtpproxy.common.ai.AiCategory.BEC_IMPERSONATION, 0.93)), MailDirection.INBOUND);
+        assertThat(high.action()).isEqualTo(PolicyAction.QUARANTINE);
+        assertThat(high.fireWebhook()).isTrue();
+
+        PolicyDecision medium = evaluator.evaluate(policy,
+                List.of(aiFinding(com.smtpproxy.common.ai.AiCategory.BEC_PAYMENT_FRAUD, 0.6)), MailDirection.INBOUND);
+        assertThat(medium.action()).isEqualTo(PolicyAction.TAG_AND_FORWARD);
+        assertThat(medium.matchedRule().name()).isEqualTo("bec-medium");
+
+        PolicyDecision otherCategory = evaluator.evaluate(policy,
+                List.of(aiFinding(com.smtpproxy.common.ai.AiCategory.PHISHING, 0.99)), MailDirection.INBOUND);
+        assertThat(otherCategory.action()).isEqualTo(PolicyAction.ALLOW);
+    }
+
+    @Test
+    void aiRuleWithoutCategoriesMatchesAnyFindingButNotOtherResults() {
+        CustomerPolicy policy = policyWith(aiRule("any-ai", MailDirection.ANY, PolicyAction.QUARANTINE, 0.0));
+        assertThat(evaluator.evaluate(policy,
+                List.of(aiFinding(com.smtpproxy.common.ai.AiCategory.BEC_ACCOUNT_TAKEOVER, 0.7)),
+                MailDirection.OUTBOUND).action()).isEqualTo(PolicyAction.QUARANTINE);
+        assertThat(evaluator.evaluate(policy,
+                List.of(new ScanResult.SuspiciousContent("ai", "gateway down")),
+                MailDirection.OUTBOUND).action()).isEqualTo(PolicyAction.ALLOW);
+    }
+
+    @Test
+    void unscannedMatchesNothingAndDoesNotDefer() {
+        CustomerPolicy policy = policyWith(
+                rule("suspicious", RuleCondition.SUSPICIOUS_CONTENT, PolicyAction.QUARANTINE),
+                aiRule("any-ai", MailDirection.ANY, PolicyAction.QUARANTINE, 0.0));
+        PolicyDecision d = evaluator.evaluate(policy,
+                List.of(new ScanResult.Clean("clamav"), new ScanResult.Unscanned("ai", "TIMEOUT")),
+                MailDirection.INBOUND);
+        assertThat(d.action()).isEqualTo(PolicyAction.ALLOW);
+        assertThat(d.deferForScanFailure()).isFalse();
     }
 
     private static CustomerPolicy withWebhook(CustomerPolicy.WebhookConfig hook, PolicyRule... rules) {

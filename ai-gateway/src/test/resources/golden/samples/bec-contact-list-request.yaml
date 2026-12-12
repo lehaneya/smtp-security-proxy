@@ -1,7 +1,8 @@
 description: Executive impersonation requesting the full customer contact list
 direction: INBOUND
-features: { vipDisplayNameSpoof: true, externalSender: true }
+features: {"externalSender": true, "vipDisplayNameSpoof": {"vip": "Dana Ruiz", "title": "CEO", "external": true}}
 expected: [BEC_DATA_REQUEST, BEC_IMPERSONATION]
+allowed: [SOCIAL_ENGINEERING]   # pressure and secrecy are social engineering too
 eml: |
   From: "Dana Ruiz" <ceo.dana.ruiz@exec-mail.test>
   To: sales.ops@example.com

@@ -21,6 +21,8 @@ import java.util.List;
  *       unsigned webhook</li>
  *   <li>{@code quarantine}: the policy's {@code quarantine} block (retention, admin
  *       notification), or {@code null}</li>
+ *   <li>{@code domains}: the tenant's domains, so a sender notice only goes to the tenant's own
+ *       addresses; {@code null} when not known</li>
  * </ul>
  */
 public record PolicyDecision(
@@ -30,7 +32,8 @@ public record PolicyDecision(
         boolean fireWebhook,
         String webhookUrl,
         String webhookSecret,
-        CustomerPolicy.QuarantineConfig quarantine
+        CustomerPolicy.QuarantineConfig quarantine,
+        CustomerPolicy.DomainsConfig domains
 ) {
     public PolicyDecision {
         scanResults = List.copyOf(scanResults);
@@ -38,7 +41,13 @@ public record PolicyDecision(
 
     public PolicyDecision(PolicyAction action, PolicyRule matchedRule, List<ScanResult> scanResults,
                           boolean fireWebhook, String webhookUrl) {
-        this(action, matchedRule, scanResults, fireWebhook, webhookUrl, null, null);
+        this(action, matchedRule, scanResults, fireWebhook, webhookUrl, null, null, null);
+    }
+
+    public PolicyDecision(PolicyAction action, PolicyRule matchedRule, List<ScanResult> scanResults,
+                          boolean fireWebhook, String webhookUrl, String webhookSecret,
+                          CustomerPolicy.QuarantineConfig quarantine) {
+        this(action, matchedRule, scanResults, fireWebhook, webhookUrl, webhookSecret, quarantine, null);
     }
 
     public static PolicyDecision allow(List<ScanResult> results) {
@@ -65,6 +74,6 @@ public record PolicyDecision(
                 + ", fireWebhook=" + fireWebhook
                 + ", webhookUrl=" + webhookUrl
                 + ", webhookSecret=" + (webhookSecret != null ? "<set>" : "<none>")
-                + ", quarantine=" + quarantine + "]";
+                + ", quarantine=" + quarantine + ", domains=" + domains + "]";
     }
 }

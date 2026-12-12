@@ -33,7 +33,7 @@ Written for developers and operators. Start with the [project README](../README.
 | [Architecture](architecture.md) | directions, policy-unavailable behaviour, config delivery, multi-tenancy, key decisions, library versions |
 | [Security](security.md) | CVE mitigations, container users, TLS |
 | [Costing](costing.md) | AWS cost model for every tier |
-| [Roadmap](roadmap.md) | open bugs, verification gaps, Phase 10 (AI content inspection; BEC detection first) |
+| [Roadmap](roadmap.md) | ordered by priority: Phase 11 (M365 / Google Workspace) first, then pilot readiness and open bugs, Phase 10 (AI, BEC first), then the rest |
 | [History: phases 1–9](history/phases.md) | what each finished phase built, with design notes |
 | [Original brief](history/original-brief.md) | the design brief the project started from |
 

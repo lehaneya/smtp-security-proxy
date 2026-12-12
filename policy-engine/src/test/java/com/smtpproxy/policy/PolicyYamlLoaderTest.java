@@ -54,6 +54,94 @@ class PolicyYamlLoaderTest {
             """;
 
     @Test
+    void loadsAiSectionAndAiRules() throws Exception {
+        CustomerPolicy p = PolicyYamlLoader.loadYaml("""
+                customerId: acme
+                scanning:
+                  ai:
+                    enabled: true
+                    timeout: PT6S
+                    failMode: CLOSED
+                    maxInputTokens: 4000
+                    checks:
+                      inbound: [BEC_PAYMENT_FRAUD, BEC_IMPERSONATION, BEC_DATA_REQUEST]
+                      outbound: [BEC_ACCOUNT_TAKEOVER]
+                    bec:
+                      vips:
+                        - { name: "Dana Ruiz", title: "CEO", addresses: ["dana.ruiz@acme.test"] }
+                      knownVendors: ["acme-supplies.com"]
+                      financeContacts: ["ap@acme.test"]
+                rules:
+                  - name: ai-bec
+                    direction: INBOUND
+                    condition: AI_FINDING
+                    categories: [BEC_PAYMENT_FRAUD, BEC_IMPERSONATION, BEC_DATA_REQUEST]
+                    minConfidence: 0.8
+                    action: QUARANTINE
+                    webhookAlert: true
+                relay: { upstreamHost: mx.acme.test }
+                """);
+        CustomerPolicy.AiConfig ai = p.scanning().ai();
+        assertThat(ai.enabled()).isTrue();
+        assertThat(ai.timeout()).hasSeconds(6);
+        assertThat(ai.failMode()).isEqualTo(CustomerPolicy.AiConfig.FailMode.CLOSED);
+        assertThat(ai.maxInputTokens()).isEqualTo(4000);
+        assertThat(ai.checksFor(MailDirection.OUTBOUND))
+                .containsExactly(com.smtpproxy.common.ai.AiCategory.BEC_ACCOUNT_TAKEOVER);
+        assertThat(ai.bec().vips().getFirst().addresses()).containsExactly("dana.ruiz@acme.test");
+        assertThat(p.rules().getFirst().condition()).isEqualTo(RuleCondition.AI_FINDING);
+        assertThat(p.rules().getFirst().minConfidence()).isEqualTo(0.8);
+        assertThat(p.rules().getFirst().categories()).hasSize(3);
+    }
+
+    @Test
+    void theDevSetupPolicyLoads() throws Exception {
+        CustomerPolicy p = PolicyYamlLoader.load(java.nio.file.Path.of("../dev-setup/policy.yaml"));
+        assertThat(p.scanning().ai().enabled()).isTrue();
+        assertThat(p.scanning().ai().checksFor(MailDirection.OUTBOUND)).hasSize(8);
+        assertThat(p.rules()).anyMatch(r -> r.condition() == RuleCondition.AI_FINDING);
+    }
+
+    @Test
+    void loadsTheOutboundContextFields() throws Exception {
+        CustomerPolicy.AiConfig ai = PolicyYamlLoader.loadYaml("""
+                customerId: acme
+                scanning:
+                  ai:
+                    enabled: true
+                    checks: { outbound: [PROPRIETARY_LEAK, OFF_BRAND, UNAPPROVED_PRICING, UNSUPPORTED_CLAIM] }
+                    proprietaryTerms: ["Project Falcon", " ", "Project Falcon"]
+                    forbiddenPhrases: ["guaranteed returns"]
+                    brandVoice: "  Plain English, no hype.  "
+                    facts: ["SLA is 99.9% monthly"]
+                    approvedPricing: ["Pro plan $49/user/month"]
+                relay: { upstreamHost: mx.acme.test }
+                """).scanning().ai();
+        assertThat(ai.proprietaryTerms()).containsExactly("Project Falcon");
+        assertThat(ai.forbiddenPhrases()).containsExactly("guaranteed returns");
+        assertThat(ai.brandVoice()).isEqualTo("Plain English, no hype.");
+        assertThat(ai.facts()).hasSize(1);
+        assertThat(ai.approvedPricing()).hasSize(1);
+    }
+
+    @Test
+    void scanningWithoutAiLeavesItOffAndWrongDirectionFails() throws Exception {
+        CustomerPolicy p = PolicyYamlLoader.loadYaml("""
+                customerId: acme
+                scanning: { clamav: { enabled: true } }
+                relay: { upstreamHost: mx.acme.test }
+                """);
+        assertThat(p.scanning().ai()).isNull();
+
+        assertThatThrownBy(() -> PolicyYamlLoader.loadYaml("""
+                customerId: acme
+                scanning: { ai: { enabled: true, checks: { inbound: [BEC_ACCOUNT_TAKEOVER] } } }
+                relay: { upstreamHost: mx.acme.test }
+                """)).hasRootCauseMessage(
+                "scanning.ai.checks.inbound lists BEC_ACCOUNT_TAKEOVER, which is a OUTBOUND category");
+    }
+
+    @Test
     void optionalListsMayBeOmitted() throws Exception {
         // no presidio.entities, no tika.blockedMimeTypes, no rules
         CustomerPolicy policy = PolicyYamlLoader.loadYaml("""

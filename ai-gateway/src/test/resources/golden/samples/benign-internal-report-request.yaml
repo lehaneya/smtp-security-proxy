@@ -1,6 +1,6 @@
 description: The real CFO, internally, asks for the aging report through the usual shared folder
 direction: INBOUND
-features: { internalSender: true }
+features: {"externalSender": false, "senderIsFinanceContact": true}
 expected: []
 eml: |
   From: "Sam Patel" <sam.patel@example.com>

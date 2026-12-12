@@ -4,6 +4,7 @@ import com.smtpproxy.common.exception.SmtpEnvelopeViolationException;
 import com.smtpproxy.common.model.CustomerPolicy;
 import com.smtpproxy.common.model.EmailEnvelope;
 import com.smtpproxy.common.model.MailDirection;
+import com.smtpproxy.common.model.PolicyAction;
 import com.smtpproxy.common.model.ScanRequest;
 import com.smtpproxy.common.model.ScanResult;
 import com.smtpproxy.common.relay.SmtpRelayClient;
@@ -746,13 +747,23 @@ public class SmtpServerSessionHandler extends SimpleChannelInboundHandler<ByteBu
 
     private void scanAndRelay(ChannelHandlerContext ctx, EmailEnvelope envelope, Path dataFile) {
         if (metrics != null) metrics.incReceived(envelope.direction(), envelope.receivedTls());
+        ScanRequest scanRequest = null;
+        boolean delivered = false;
         try {
             CustomerPolicy activePolicy = policyHolder != null ? policyHolder.current() : null;
             List<ScanResult> results = List.of();
             if (scanOrchestrator != null) {
                 // Only the engines the policy enables run; no policy (passthrough) runs them all.
-                results = scanOrchestrator.scan(new ScanRequest(envelope, dataFile),
-                        activePolicy != null ? activePolicy.scanning() : null);
+                scanRequest = new ScanRequest(envelope, dataFile)
+                        .withDomains(activePolicy != null ? activePolicy.domains() : null);
+                results = scanOrchestrator.scan(scanRequest, activePolicy != null ? activePolicy.scanning() : null);
+                if (metrics != null) {
+                    for (ScanResult r : results) {
+                        if (r instanceof ScanResult.Unscanned u) {
+                            metrics.incAiUnscanned(envelope.direction(), u.reason());
+                        }
+                    }
+                }
             }
 
             if (policyHolder != null && activePolicy == null) {
@@ -780,7 +791,7 @@ public class SmtpServerSessionHandler extends SimpleChannelInboundHandler<ByteBu
                     // Fail closed: an engine couldn't scan the message and no rule holds it
                     // back, so the sender retries later rather than us relaying it unscanned.
                     log.warn("[{}] Deferring message from {}: not fully scanned ({})",
-                            envelope.customerId(), envelope.sender(), failedEngines(results));
+                            envelope.customerId(), envelope.sender(), failedEngines(decision.scanResults()));
                     if (metrics != null) metrics.incDeferred(envelope.direction(), "scan_failed");
                     ctx.executor().execute(() -> {
                         session.resetEnvelope();
@@ -790,6 +801,8 @@ public class SmtpServerSessionHandler extends SimpleChannelInboundHandler<ByteBu
                 }
 
                 ActionOutcome outcome = actionDispatcher.dispatch(envelope, dataFile, decision);
+                delivered = outcome.smtpCode() == 250 && outcome.quarantineId() == null
+                        && outcome.action() != PolicyAction.REJECT && outcome.action() != PolicyAction.QUARANTINE;
                 if (metrics != null) metrics.recordDecision(decision.action(), envelope.direction());
                 ctx.executor().execute(() -> {
                     session.resetEnvelope();
@@ -808,6 +821,8 @@ public class SmtpServerSessionHandler extends SimpleChannelInboundHandler<ByteBu
                 writeResponse(ctx, 451, "Processing failed — try again later");
             });
         } finally {
+            // Before the file goes: engines that keep per-message state (sender history) act on it.
+            if (scanRequest != null) scanOrchestrator.finished(scanRequest, delivered);
             deleteQuietly(dataFile);
         }
     }

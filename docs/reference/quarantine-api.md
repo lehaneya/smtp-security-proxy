@@ -15,6 +15,8 @@ On quarantine-service, all endpoints require the quarantine key in `X-API-Key`. 
 
 **Arrival TLS.** Each message carries how it arrived: `tlsProtocol`, `tlsCipherSuite`, `tlsNamedGroup` (all `null` for plain text and for messages stored before Phase 12c) and `tlsKexClass` (`pqc`, `classical` or `none`).
 
+**AI findings.** Each message carries `aiFindings`: `[{category, confidence, severity, reason}]` from the [AI inspection](policy.md#ai-inspection) (Phase 10g), empty when there were none. The reason names the requested action and the claimed identity and never quotes the message. The portal shows them and, for `BEC_*` categories, warns before release to check with the requester out of band.
+
 **Paging.** Every list in both services, the management API's included, uses one contract:
 
 - Request: `?page=0&size=25&sort=field,dir`, plus the endpoint's filters. `size` defaults to 25 and is capped at 100.
@@ -32,6 +34,8 @@ The quarantine list sorts by `receivedAt desc` by default. It can sort by `recei
 | `direction` | `INBOUND` (includes messages stored before direction was recorded), `OUTBOUND`, or `ANY` |
 
 Bulk results look like `{"results": [{"id", "result", "status", "message"}]}`. `result` is `RELEASED`/`DELETED`, `NOT_FOUND`, `NOT_HELD`, `POLICY_UNAVAILABLE`, `RELAY_FAILED` or `ERROR`. `status` is what the single-message endpoint would have answered. A repeated id is acted on once, and one failure doesn't stop the rest.
+
+**Bulk rate limit.** Each tenant may make `QUARANTINE_BULK_MAX_PER_MINUTE` bulk calls a minute (default `10`, so up to 1,000 messages), release and delete together. The budget refills evenly over the minute. A call over it gets `429 application/problem+json` with `Retry-After` (seconds), and nothing is acted on; a call refused with 400 doesn't use the budget. Counts are kept per pod. `0` turns the limit off.
 
 **Headers.** Only the first 64 KiB of the stored message is read (a ranged S3 GET), and at most 500 fields are returned. Folded lines are unfolded, repeated fields such as `Received` keep their order, and values are returned as written: encoded words (`=?UTF-8?B?…?=`) are not decoded. `truncated` is true when the header section was longer than that.
 

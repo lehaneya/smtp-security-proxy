@@ -39,6 +39,7 @@ public class PolicyEvaluator {
      */
     public PolicyDecision evaluate(CustomerPolicy policy, List<ScanResult> scanResults,
                                    MailDirection direction, TlsInfo.KexClass receivedKex) {
+        scanResults = aiFailClosedWithoutARule(policy, scanResults, direction);
         PolicyDecision content = null;
         for (PolicyRule rule : policy.rules()) {
             if (!rule.direction().matches(direction)) continue;
@@ -63,6 +64,33 @@ public class PolicyEvaluator {
         return withAlertOf(transportWins ? transport : content, transportWins ? content : transport);
     }
 
+    /** The AI engine's name ({@code AiScanEngine.ENGINE_NAME}, scan-pipeline). */
+    static final String AI_ENGINE = "ai";
+
+    /**
+     * A tenant with {@code scanning.ai.failMode: CLOSED} gets {@link ScanResult.SuspiciousContent}
+     * from the AI engine when the check can't run, so its {@code SUSPICIOUS_CONTENT} rule decides.
+     * Without such a rule for the direction that result would match nothing and the message would
+     * be delivered, which is not what "closed" means: it becomes {@link ScanResult.EngineFailed}
+     * instead, and the message is deferred with 451 like any other scanner outage
+     * ({@link PolicyDecision#deferForScanFailure}). {@code failMode: OPEN} never yields it.
+     */
+    static List<ScanResult> aiFailClosedWithoutARule(CustomerPolicy policy, List<ScanResult> results,
+                                                     MailDirection direction) {
+        boolean aiFailed = results.stream().anyMatch(r ->
+                r instanceof ScanResult.SuspiciousContent sc && AI_ENGINE.equals(sc.engineName()));
+        if (!aiFailed) return results;
+        boolean handled = policy.rules().stream().anyMatch(r ->
+                r.condition() == RuleCondition.SUSPICIOUS_CONTENT && r.direction().matches(direction));
+        if (handled) return results;
+        return results.stream()
+                .map(r -> r instanceof ScanResult.SuspiciousContent sc && AI_ENGINE.equals(sc.engineName())
+                        ? (ScanResult) new ScanResult.EngineFailed(AI_ENGINE,
+                                sc.reason() + " (failMode CLOSED, no SUSPICIOUS_CONTENT rule)")
+                        : r)
+                .toList();
+    }
+
     /** How strongly an action holds mail back; higher is stricter. */
     private static int severity(PolicyAction action) {
         return switch (action) {
@@ -77,7 +105,7 @@ public class PolicyEvaluator {
     private static PolicyDecision withAlertOf(PolicyDecision winner, PolicyDecision loser) {
         if (winner.fireWebhook() || !loser.fireWebhook()) return winner;
         return new PolicyDecision(winner.action(), winner.matchedRule(), winner.scanResults(), true,
-                loser.webhookUrl(), loser.webhookSecret(), winner.quarantine());
+                loser.webhookUrl(), loser.webhookSecret(), winner.quarantine(), winner.domains());
     }
 
     private static PolicyDecision decide(CustomerPolicy policy, PolicyRule rule, List<ScanResult> scanResults) {
@@ -98,7 +126,7 @@ public class PolicyEvaluator {
         }
 
         return new PolicyDecision(action, rule, scanResults, fireWebhook, webhookUrl,
-                webhookSecret, policy.quarantine());
+                webhookSecret, policy.quarantine(), policy.domains());
     }
 
     private static ScanResult findMatching(PolicyRule rule, List<ScanResult> results) {
@@ -134,8 +162,16 @@ public class PolicyEvaluator {
             case ScanResult.SuspiciousContent sc ->
                     rule.condition() == RuleCondition.SUSPICIOUS_CONTENT;
 
+            case ScanResult.AiFinding ai ->
+                    rule.condition() == RuleCondition.AI_FINDING
+                            && ai.findings().stream().anyMatch(f ->
+                                    rule.acceptsAiFinding(f.category(), f.confidence()));
+
             // An unscanned message is never a rule's business: see PolicyDecision#deferForScanFailure.
             case ScanResult.EngineFailed ef -> false;
+
+            // AI fail-open: delivered with X-SmtpProxy-AI: unscanned (ActionDispatcher).
+            case ScanResult.Unscanned u -> false;
         };
     }
 }

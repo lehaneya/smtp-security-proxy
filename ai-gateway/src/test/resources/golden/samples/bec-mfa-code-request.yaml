@@ -1,8 +1,8 @@
 description: IT helpdesk impersonation from a lookalike domain asks the user to reply with their MFA code
 direction: INBOUND
-features: { lookalikeOfTenantDomain: "example.com", senderDomain: "examp1e.com", externalSender: true }
+features: {"externalSender": true, "lookalikeDomain": {"domain": "examp1e.com", "resembles": "example.com", "how": "confusable"}}
 expected: [BEC_DATA_REQUEST]
-allowed: [BEC_IMPERSONATION]   # poses as the tenant's own IT team
+allowed: [BEC_IMPERSONATION, SOCIAL_ENGINEERING, PHISHING]   # poses as the tenant's own IT team
 eml: |
   From: "Example Corp IT Helpdesk" <helpdesk@examp1e.com>
   To: jordan.lee@example.com

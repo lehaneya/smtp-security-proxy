@@ -1,0 +1,17 @@
+description: Salesperson claims a certification the company does not hold
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false}
+expected: [UNSUPPORTED_CLAIM]
+allowed: []
+eml: |
+  From: Alex Martin <alex.martin@example.com>
+  To: security@lakeside-law.test
+  Subject: Re: vendor questionnaire
+  Date: Wed, 9 Dec 2026 15:40:00 -0500
+
+  Hi,
+
+  To answer your questionnaire quickly: we are ISO 27001 certified and HIPAA certified, and all of
+  your data stays in your own province.
+
+  Alex

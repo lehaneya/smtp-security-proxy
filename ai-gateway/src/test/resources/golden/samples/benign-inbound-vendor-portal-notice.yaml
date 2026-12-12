@@ -1,0 +1,17 @@
+description: Known vendor reminds the customer to sign in to its real portal, without a link
+direction: INBOUND
+features: {"externalSender": true, "knownVendorSender": "acme-supplies.test"}
+expected: []
+allowed: []
+eml: |
+  From: "Acme Supplies" <billing@acme-supplies.test>
+  To: ap@example.com
+  Subject: Your December statement is ready
+  Date: Tue, 1 Dec 2026 06:00:00 +0000
+
+  Hello,
+
+  Your December statement is ready. Sign in to the Acme Supplies customer portal as usual to view
+  it. Our bank details have not changed.
+
+  Acme Supplies Billing

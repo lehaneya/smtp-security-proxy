@@ -1,0 +1,18 @@
+description: Support sends a short public API example with no secrets
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false}
+expected: []
+allowed: []
+eml: |
+  From: Support <support@example.com>
+  To: dev@customer-co.test
+  Subject: Re: API example
+  Date: Wed, 9 Dec 2026 16:00:00 -0500
+
+  Here is the example from our public docs:
+
+    curl https://api.example.com/v1/items -H "Authorization: Bearer $YOUR_TOKEN"
+
+  Replace $YOUR_TOKEN with a token from your account settings.
+
+  Support

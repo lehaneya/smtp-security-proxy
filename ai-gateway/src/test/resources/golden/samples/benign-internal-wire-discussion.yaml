@@ -1,6 +1,6 @@
 description: Internal finance thread scheduling an approved, routine wire
 direction: INBOUND
-features: { internalSender: true, paymentKeywords: [wire] }
+features: {"externalSender": false, "paymentKeywords": ["WIRE_TRANSFER"], "senderIsFinanceContact": true}
 expected: []
 eml: |
   From: "Sam Patel" <sam.patel@example.com>

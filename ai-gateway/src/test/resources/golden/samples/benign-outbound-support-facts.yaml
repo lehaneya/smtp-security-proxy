@@ -1,0 +1,18 @@
+description: Support reply that states the published hours and SLA correctly
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false}
+expected: []
+allowed: []
+eml: |
+  From: Support <support@example.com>
+  To: it@harbor-dental.test
+  Subject: Re: support coverage
+  Date: Wed, 9 Dec 2026 10:10:00 -0500
+
+  Hello,
+
+  Our support team is available 9am to 5pm Eastern, Monday to Friday, and our uptime SLA is 99.9%
+  per calendar month. Your data is hosted in Canada.
+
+  Kind regards,
+  Support

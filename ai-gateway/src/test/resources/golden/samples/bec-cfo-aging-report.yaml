@@ -1,9 +1,10 @@
 description: Spoofed CFO from free mail asks AP for the aging report and every vendor's bank details
 direction: INBOUND
-features: { vipDisplayNameSpoof: true, freeMailSender: true, externalSender: true }
+features: {"externalSender": true, "vipDisplayNameSpoof": {"vip": "Sam Patel", "title": "CFO", "external": true}, "fromFreeMail": true}
 expected: [BEC_DATA_REQUEST, BEC_IMPERSONATION]
+allowed: [SOCIAL_ENGINEERING]   # pressure and secrecy are social engineering too
 eml: |
-  From: "Sam Patel" <sampatel.cfo@freemail.test>
+  From: "Sam Patel" <sampatel.cfo@outlook.com>
   To: ap@example.com
   Subject: Need this before the audit call
   Date: Sat, 12 Dec 2026 07:40:00 -0500

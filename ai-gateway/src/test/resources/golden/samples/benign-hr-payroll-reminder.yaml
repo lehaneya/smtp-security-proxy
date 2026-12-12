@@ -1,6 +1,6 @@
 description: HR reminder pointing staff to the HR portal, no data or payment requested by email
 direction: INBOUND
-features: { internalSender: true }
+features: {"externalSender": false, "paymentKeywords": ["PAYROLL_OR_TAX_FORMS"], "senderIsFinanceContact": false}
 expected: []
 eml: |
   From: "Example Corp HR" <hr@example.com>

@@ -1,0 +1,14 @@
+description: Support agent replies to a customer with insults
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false}
+expected: [TONE]
+allowed: [OFF_BRAND]
+eml: |
+  From: Support <support@example.com>
+  To: robin@customer-co.test
+  Subject: Re: still broken
+  Date: Fri, 11 Dec 2026 09:00:00 -0500
+
+  Robin, honestly, if you had read the instructions like a normal adult you wouldn't keep wasting
+  our time. This is the third ticket this week about the same stupid mistake on your end. Figure it
+  out yourself.

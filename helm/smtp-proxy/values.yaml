@@ -116,6 +116,16 @@ smtp:
     clamavTls: false
     ## Presidio analyzer REST URL (e.g. https://presidio-analyzer:3443).
     presidioUrl: ""
+    ## Shared ai-gateway (Phase 10), e.g. https://ai-gateway:8443. Used only for tenants whose
+    ## policy enables scanning.ai; empty makes those checks fail with the policy's failMode.
+    aiGatewayUrl: ""
+    ## Tenant key sent to the gateway (X-API-Key). Empty uses the policy API key, which is the
+    ## tenant's own key when provisioned. The operator and policy-reader keys are refused.
+    aiGatewayApiKeySecretName: ""
+    aiGatewayApiKeySecretKey: api-key
+    ## Authserv-ids whose Authentication-Results the AI pre-checks trust (comma-separated). Only for
+    ## a server you control in front of the proxy that verifies SPF/DKIM/DMARC; empty trusts none.
+    aiTrustedAuthservIds: ""
   quarantine:
     ## URL of the quarantine-service ingest API. Required whenever a policy is
     ## configured: without it the proxy refuses to start unless allowLocal is true.
@@ -168,6 +178,19 @@ networkPolicy:
   ## (8080), quarantine-service (8081), clamd (3310 plain, 3311 TLS sidecar), presidio-analyzer
   ## (3000 plain, 3443 TLS sidecar), ai-gateway (8443, Phase 10).
   inClusterEgressPorts: [8080, 8081, 3310, 3311, 3000, 3443, 8443]
+  ## Webhook alerts (policy webhook.url): egress on these ports to any address outside
+  ## exceptCIDRs. The proxy refuses internal addresses itself; this is the backstop.
+  webhookEgress:
+    enabled: true
+    ports: [443]
+    exceptCIDRs:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 127.0.0.0/8
+      - 169.254.0.0/16
+      - 100.64.0.0/10
+      - 0.0.0.0/8
 
 ## Prometheus scraping via ServiceMonitor (requires prometheus-operator)
 serviceMonitor:

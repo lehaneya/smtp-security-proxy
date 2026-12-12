@@ -34,7 +34,7 @@ Defaults are the values in `ProxyConfig.java` / `ScanPipelineConfig.java`. They 
 | `SMTP_POLICY_FILE` | — | Path to policy YAML file |
 | `SMTP_POLICY_API_URL` | — | Management API URL for policy pull |
 | `SMTP_POLICY_REFRESH_SECONDS` | `60` | Policy refresh interval |
-| `SMTP_NOTIFICATION_FROM` | `postmaster@<SMTP_HOSTNAME>` | Sender of quarantine notices to the policy's `quarantine.adminNotificationEmail` |
+| `SMTP_NOTIFICATION_FROM` | `postmaster@<SMTP_HOSTNAME>` | Sender of quarantine notices to the policy's `quarantine.adminNotificationEmail`, and of the notices rules with `notifySender` send to outbound senders |
 | `SCAN_ENGINE_TIMEOUT_SECONDS` | `30` | Per-engine scan timeout, and the ceiling for a policy's `scanning.<engine>.timeout` |
 | `SMTP_QUARANTINE_DIR` | `<tmpdir>/smtp-quarantine` | Local quarantine fallback (dev only) |
 | `SMTP_METRICS_PORT` | `8080` | Prometheus metrics port |
@@ -42,9 +42,13 @@ Defaults are the values in `ProxyConfig.java` / `ScanPipelineConfig.java`. They 
 | `CLAMAV_PORT` | `3310` | ClamAV clamd port |
 | `CLAMAV_TLS` | `false` | Talk to clamd over TLS (to a TLS sidecar in front of it), verifying its certificate; see [Internal TLS](../security.md#internal-tls) |
 | `PRESIDIO_ANALYZER_URL` | `http://localhost:5001` | Presidio analyzer REST URL (`https://presidio-analyzer:3443` on lean and kind) |
+| `AI_GATEWAY_URL` | — | [ai-gateway](ai-gateway.md) base URL (`https://ai-gateway:8443` on lean). Used only for tenants whose policy enables [`scanning.ai`](policy.md#ai-inspection); unset, their AI checks fail with the policy's `failMode` |
+| `AI_TRUSTED_AUTHSERV_IDS` | — | Comma-separated authserv-ids (e.g. `mx.acme.com`) whose `Authentication-Results` fields the AI pre-checks read for SPF / DKIM / DMARC. Set it only when a server you control, in front of the proxy, verifies mail and writes that header; any other is ignored, since senders can forge it |
+| `AI_GATEWAY_API_KEY` | `SMTP_POLICY_API_KEY` | Tenant key sent to the gateway as `X-API-Key`. The gateway accepts only the tenant's own key, never the operator or policy-reader key |
 | `INTERNAL_CA_FILE` | — | PEM file with the internal CA; trusted in addition to the system CAs by every outgoing TLS connection. Also read by management-api and quarantine-service |
 | `SMTP_QUARANTINE_API_URL` | — | quarantine-service ingest URL |
 | `SMTP_QUARANTINE_API_KEY` | — | API key for quarantine-service |
+| `SMTP_WEBHOOK_ALLOW_PRIVATE_ADDRESSES` | `false` | Dev only: let policy webhooks call loopback, private and other internal addresses (see [Webhooks](policy.md#scanning-quarantine-and-webhook-settings)) |
 | `SMTP_QUARANTINE_ALLOW_LOCAL` | `false` | Dev only: with a policy but no `SMTP_QUARANTINE_API_URL`, use the local-disk store instead of refusing to start |
 | `CUSTOMER_ID` | `local-dev` | Customer identifier |
 
@@ -59,12 +63,13 @@ All settings, with defaults, are in [`management-api/src/main/resources/applicat
 | `MANAGEMENT_API_KEY`, `MANAGEMENT_POLICY_READER_KEY` | [API keys](management-api.md#api-keys) |
 | `PORTAL_OIDC_*` | [Portal logins (OIDC)](management-api.md#portal-logins-oidc) |
 | `PORTAL_CORS_ALLOWED_ORIGINS`, `WEBHOOK_TEST_*`, `RELAY_CHECK_*`, `QUARANTINE_ADMIN_URL`, `QUARANTINE_API_KEY`, `QUARANTINE_PASS_THROUGH_TIMEOUT` | [Browser-facing API](management-api.md#browser-facing-api-portal) |
+| `SENDER_HISTORY_WARMUP_DAYS`, `SENDER_HISTORY_RETENTION_DAYS`, `SENDER_HISTORY_PURGE_INTERVAL_HOURS` | [Sender history](management-api.md#sender-history) |
 | `POLICY_SYNC_*` | [Portal visibility](management-api.md#portal-visibility-audit-log-applied-policy-tenant-list) |
 | `PROVISIONING_*`, `MANAGEMENT_PROVISIONER_KEY` | [Automated provisioning](management-api.md#automated-provisioning) |
 
 ## quarantine-service
 
-All settings, with defaults, are in [`quarantine-service/src/main/resources/application.yml`](../../quarantine-service/src/main/resources/application.yml). `QUARANTINE_API_KEY` is required: it has no default, and the service refuses to start without it. `QUARANTINE_RELAY_*`, `QUARANTINE_OUTBOUND_RELAY_*`, `QUARANTINE_POLICY_API_URL` and `QUARANTINE_POLICY_API_KEY` decide where released mail goes; see [Relay routing](policy.md#relay-routing). `QUARANTINE_RELAY_CLIENT_CERT_PATH` and `QUARANTINE_RELAY_CLIENT_KEY_PATH` give releases the proxy's relay client certificate.
+All settings, with defaults, are in [`quarantine-service/src/main/resources/application.yml`](../../quarantine-service/src/main/resources/application.yml). `QUARANTINE_API_KEY` is required: it has no default, and the service refuses to start without it. `QUARANTINE_RELAY_*`, `QUARANTINE_OUTBOUND_RELAY_*`, `QUARANTINE_POLICY_API_URL` and `QUARANTINE_POLICY_API_KEY` decide where released mail goes; see [Relay routing](policy.md#relay-routing). `QUARANTINE_RELAY_CLIENT_CERT_PATH` and `QUARANTINE_RELAY_CLIENT_KEY_PATH` give releases the proxy's relay client certificate. `QUARANTINE_BULK_MAX_PER_MINUTE` (default `10`, `0` = off) limits bulk release/delete calls per tenant; see [Quarantine API](quarantine-api.md).
 
 ## ai-gateway
 

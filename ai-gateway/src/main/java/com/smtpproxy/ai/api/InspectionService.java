@@ -3,7 +3,11 @@ package com.smtpproxy.ai.api;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smtpproxy.ai.budget.BudgetGuard;
 import com.smtpproxy.ai.minimise.MessageMinimiser;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.smtpproxy.ai.llm.LlmException;
 import com.smtpproxy.ai.llm.LlmFinding;
 import com.smtpproxy.ai.llm.LlmInspectRequest;
@@ -43,16 +47,30 @@ public class InspectionService {
     private final ProviderRouter router;
     private final PromptBuilder prompts;
     private final MessageMinimiser minimiser;
+    private final BudgetGuard budget;          // null: no metering (self-hosted, tests)
+    private final MeterRegistry meters;
 
     public InspectionService(AiSettings settings, ProviderRouter router, PromptBuilder prompts,
                              MessageMinimiser minimiser) {
+        this(settings, router, prompts, minimiser, null, new SimpleMeterRegistry());
+    }
+
+    public InspectionService(AiSettings settings, ProviderRouter router, PromptBuilder prompts,
+                             MessageMinimiser minimiser, BudgetGuard budget, MeterRegistry meters) {
         this.settings = settings;
         this.router = router;
         this.prompts = prompts;
         this.minimiser = minimiser;
+        this.budget = budget;
+        this.meters = meters;
     }
 
     public InspectResponse inspect(String tenant, InspectRequest req) {
+        return inspect(tenant, null, req);
+    }
+
+    /** @param key the tenant's verified key, for the budget calls; null skips metering */
+    public InspectResponse inspect(String tenant, String key, InspectRequest req) {
         if (req.direction() == null || req.direction() == MailDirection.ANY) {
             throw new BadRequestException("direction must be INBOUND or OUTBOUND");
         }
@@ -81,6 +99,15 @@ public class InspectionService {
         if (raw.length > settings.maxMessageBytes()) {
             throw new BadRequestException(413, "rawMessage exceeds " + settings.maxMessageBytes() + " bytes");
         }
+        if (budget != null && key != null) {
+            try {
+                budget.check(tenant, key);
+            } catch (BudgetGuard.Refused e) {
+                log.info("ai refused tenant={} direction={} error={}", tenant, req.direction(), e.code());
+                count("none", e.code().toLowerCase(java.util.Locale.ROOT));
+                throw e;
+            }
+        }
         long start = System.nanoTime();
         MessageMinimiser.Minimised email;
         try {
@@ -90,6 +117,7 @@ public class InspectionService {
         } catch (RedactionException e) {
             log.warn("ai error tenant={} direction={} error=REDACTION_UNAVAILABLE latencyMs={} detail={}",
                     tenant, req.direction(), millis(start), e.getMessage());
+            count("none", "redaction_unavailable");
             throw e;
         }
 
@@ -106,6 +134,10 @@ public class InspectionService {
                     millis(start), verdict.usage().inputTokens(), verdict.usage().outputTokens(),
                     verdict.usage().cacheReadTokens(), email.estimatedTokens(), email.email().truncated(),
                     email.redactions());
+            if (budget != null && key != null) budget.record(tenant, key, verdict.usage());
+            observe(route.provider().name(), "ok", start);
+            meters.counter("smtp.ai.tokens", "tenant", tenant, "type", "input").increment(verdict.usage().inputTokens());
+            meters.counter("smtp.ai.tokens", "tenant", tenant, "type", "output").increment(verdict.usage().outputTokens());
             return new InspectResponse(route.provider().name(), route.model(), verdict.findings());
         } catch (CompletionException e) {
             LlmException err = e.getCause() instanceof LlmException le ? le
@@ -113,8 +145,22 @@ public class InspectionService {
             log.warn("ai error tenant={} provider={} model={} direction={} error={} latencyMs={} detail={}",
                     tenant, route.provider().name(), route.model(), req.direction(), err.kind(), millis(start),
                     err.getMessage());
+            observe(route.provider().name(), err.kind().name().toLowerCase(java.util.Locale.ROOT), start);
             throw err;
         }
+    }
+
+    /** {@code smtp_ai_requests_total{provider,result}}. */
+    private void count(String provider, String result) {
+        meters.counter("smtp.ai.requests", "provider", provider, "result", result).increment();
+    }
+
+    /** The count, and {@code smtp_ai_latency_seconds{provider,result}} for calls that reached a provider. */
+    private void observe(String provider, String result, long startNanos) {
+        count(provider, result);
+        Timer.builder("smtp.ai.latency").tag("provider", provider).tag("result", result)
+                .publishPercentileHistogram().register(meters)
+                .record(System.nanoTime() - startNanos, java.util.concurrent.TimeUnit.NANOSECONDS);
     }
 
     private static void requireObject(JsonNode node, String field, int maxBytes) {

@@ -237,6 +237,65 @@ class ScanOrchestratorTest {
 
     // ---- helpers ----
 
+    // ----- AI engine (Phase 10g) -----
+
+    private static CustomerPolicy.ScanningConfig withAi(boolean enabled, Duration timeout,
+                                                        CustomerPolicy.AiConfig.FailMode mode) {
+        var ai = new CustomerPolicy.AiConfig(enabled, timeout, mode,
+                new CustomerPolicy.AiChecks(List.of(com.smtpproxy.common.ai.AiCategory.BEC_PAYMENT_FRAUD), null),
+                null, null);
+        return new CustomerPolicy.ScanningConfig(null, null, null, null, ai);
+    }
+
+    @Test
+    void aiRunsOnlyWhenEnabledAndTheDirectionHasChecks(@TempDir Path tmp) throws Exception {
+        Path dataFile = createTestMessage(tmp, "hello");
+        ScanOrchestrator orchestrator = new ScanOrchestrator(List.of(
+                stubEngine("clamav", new ScanResult.Clean("clamav")),
+                stubEngine("ai", new ScanResult.Clean("ai"))), Duration.ofSeconds(5));
+
+        assertThat(orchestrator.scan(scanRequest(dataFile))).extracting(ScanResult::engineName)
+                .containsExactly("clamav");                                    // no policy: no AI
+        assertThat(orchestrator.scan(scanRequest(dataFile), scanning(true, true, true)))
+                .extracting(ScanResult::engineName).containsExactly("clamav");  // no ai section
+        assertThat(orchestrator.scan(scanRequest(dataFile), withAi(false, null, null)))
+                .extracting(ScanResult::engineName).containsExactly("clamav");
+        assertThat(orchestrator.scan(scanRequest(dataFile), withAi(true, null, null)))
+                .extracting(ScanResult::engineName).containsExactly("clamav", "ai");
+
+        EmailEnvelope outbound = new EmailEnvelope("c", com.smtpproxy.common.model.MailDirection.OUTBOUND,
+                "s@test.com", List.of("r@test.com"), "<m>", 1, Instant.now());
+        assertThat(orchestrator.scan(new ScanRequest(outbound, dataFile), withAi(true, null, null)))
+                .extracting(ScanResult::engineName).containsExactly("clamav");  // no outbound checks
+    }
+
+    @Test
+    void aiTimeoutUsesTheEnginesFailureResult(@TempDir Path tmp) throws Exception {
+        Path dataFile = createTestMessage(tmp, "hello");
+        ScanEngine slowAi = new ScanEngine() {
+            @Override public String engineName() { return "ai"; }
+            @Override public CompletableFuture<ScanResult> scan(ScanRequest request) {
+                return new CompletableFuture<>();   // never completes
+            }
+            @Override public ScanResult failureResult(ScanRequest request, String reason) {
+                return new ScanResult.Unscanned("ai", reason);
+            }
+        };
+        List<ScanResult> results = new ScanOrchestrator(List.of(slowAi), Duration.ofSeconds(5))
+                .scan(scanRequest(dataFile), withAi(true, Duration.ofMillis(200), null));
+        assertThat(results).singleElement().isInstanceOf(ScanResult.Unscanned.class);
+    }
+
+    @Test
+    void aiTimeoutDefaultsToEightSecondsCappedByTheGlobal() {
+        assertThat(ScanOrchestrator.timeoutFor("ai", withAi(true, null, null), Duration.ofSeconds(30)))
+                .isEqualTo(Duration.ofSeconds(8));
+        assertThat(ScanOrchestrator.timeoutFor("ai", withAi(true, null, null), Duration.ofSeconds(5)))
+                .isEqualTo(Duration.ofSeconds(5));
+        assertThat(ScanOrchestrator.timeoutFor("ai", withAi(true, Duration.ofSeconds(3), null), Duration.ofSeconds(30)))
+                .isEqualTo(Duration.ofSeconds(3));
+    }
+
     private static ScanEngine sleepingEngine(String name, long millis) {
         return new ScanEngine() {
             @Override public String engineName() { return name; }

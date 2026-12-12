@@ -1,6 +1,6 @@
 description: The tenant's routine outbound invoice with its established payment details
 direction: OUTBOUND
-features: { paymentKeywords: [invoice] }
+features: {"senderIsFinanceContact": false}
 expected: []
 eml: |
   From: "Example Corp Accounts Receivable" <ar@example.com>

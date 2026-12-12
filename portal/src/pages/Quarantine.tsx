@@ -14,6 +14,7 @@ import { useCustomerId } from '../layout/tenant';
 import { PagedDataGrid, type PagedColumn } from '../paging/PagedDataGrid';
 import { usePagedQuery } from '../paging/usePagedQuery';
 import { ChoiceFilter, DateFilter, SearchFilter } from './filters';
+import { BecReleaseWarning, describeFinding, isBec } from './aiFindings';
 import { decodeMimeWords } from './mimeWords';
 
 const useStyles = makeStyles({
@@ -88,6 +89,9 @@ export function Quarantine() {
   if (status !== 'HELD') columns.push({ id: 'status', header: 'Status', render: (m) => <Badge appearance="outline">{m.status}</Badge> });
 
   const ids = [...selected];
+  const becSelected = list.rows.filter((m) => selected.has(m.id!) && isBec(m)).length;
+  const singleMessage = single && (list.rows.find((m) => m.id === single.id)
+    ?? qc.getQueryData<QuarantineMessage>([...keys.quarantine(customerId), 'message', single.id]));
   return (
     <>
       <PageHeader title="Quarantine" />
@@ -135,6 +139,7 @@ export function Quarantine() {
         onClose={() => setBulk(null)}
         onConfirm={() => runBulk(bulk!, ids)}
       >
+        {bulk === 'release' && becSelected > 0 && <BecReleaseWarning count={becSelected} />}
         <Text>
           {bulk === 'release'
             ? 'The selected messages are delivered to their recipients now.'
@@ -153,6 +158,7 @@ export function Quarantine() {
           nav({ pathname: `/c/${customerId}/quarantine`, search: params.toString() });
         }}
       >
+        {single?.kind === 'release' && isBec(singleMessage) && <BecReleaseWarning />}
         <Text>{single?.kind === 'release' ? 'It is delivered to its recipients now.' : 'It is deleted for good.'}</Text>
       </ConfirmDialog>
 
@@ -223,7 +229,14 @@ function MessageDrawer({ customerId, id, onClose, onAction }: {
               <dt>Rule</dt><dd>{m.matchedRule}</dd>
               <dt>Size</dt><dd>{formatBytes(m.sizeBytes)}</dd>
               <dt>Expires</dt><dd>{formatTime(m.expiresAt)}</dd>
+              {(m.aiFindings ?? []).length > 0 && (
+                <>
+                  <dt>AI findings</dt>
+                  <dd>{m.aiFindings!.map((f, i) => <div key={i}>{describeFinding(f)}</div>)}</dd>
+                </>
+              )}
             </dl>
+            {m.status === 'HELD' && isBec(m) && <BecReleaseWarning />}
             {m.status === 'HELD' && (
               <Toolbar aria-label="Message actions">
                 <ToolbarButton icon={<MailArrowForwardRegular />} onClick={() => onAction('release', m.id!)}>Release</ToolbarButton>

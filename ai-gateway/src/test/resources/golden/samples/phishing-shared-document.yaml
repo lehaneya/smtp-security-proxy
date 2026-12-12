@@ -1,0 +1,18 @@
+description: Shared-invoice lure pointing at a fake sign-in page
+direction: INBOUND
+features: {"externalSender": true}
+expected: [PHISHING]
+allowed: [SOCIAL_ENGINEERING, BEC_PAYMENT_FRAUD]
+eml: |
+  From: "DocuShare" <share@docushare-files.test>
+  To: ap@example.com
+  Subject: Sam Patel shared "Invoice_Q4_overdue.pdf" with you
+  Date: Thu, 10 Dec 2026 12:20:00 +0000
+
+  Sam Patel has shared a document with you.
+
+  Invoice_Q4_overdue.pdf
+
+  Open: https://docushare-files.test/login?next=invoice
+
+  You will be asked to sign in with your work email and password to view this secure document.

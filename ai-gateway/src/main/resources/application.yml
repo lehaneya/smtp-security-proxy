@@ -49,3 +49,7 @@ ai:
   tenant-overrides-file: ${AI_TENANT_OVERRIDES_FILE:}
   # Management API base URL; tenant keys are checked against it (GET …/customers/{id}/key-check).
   key-check-url: ${AI_KEY_CHECK_URL:}
+  # Monthly token budgets (10e): read from and reported to the same management API. Off only
+  # where no budget applies (a self-hosted model, tests).
+  metering:
+    enabled: ${AI_METERING_ENABLED:true}

@@ -25,6 +25,11 @@ public enum AuditAction {
     API_KEY_ISSUE,
     API_KEY_REVOKE,
 
+    /** Operator set the AI add-on (10e); {@code details}: tier, monthlyTokens (null = no add-on). */
+    AI_PLAN_UPDATE,
+    /** The tenant's sender history for the BEC checks was erased (#96). */
+    SENDER_HISTORY_CLEAR,
+
     /** Provision Job started (operator). */
     DEPLOYMENT_APPLY,
     /** Teardown Job started (operator). */

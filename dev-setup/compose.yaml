@@ -183,6 +183,7 @@ services:
       AI_ANTHROPIC_API_KEY: ${AI_ANTHROPIC_API_KEY:-}
       AI_GEMINI_API_KEY: ${AI_GEMINI_API_KEY:-}
       AI_OPENAI_API_KEY: ${AI_OPENAI_API_KEY:-}
+      AI_OPENAI_BASE_URL: ${AI_OPENAI_BASE_URL:-https://api.openai.com/v1}   # or a local vLLM / Ollama
     ports:
       - "127.0.0.1:8443:8443"   # plain HTTP here; HTTPS with the internal CA on kind and lean
 
@@ -192,8 +193,9 @@ services:
       context: ..
       dockerfile: smtp-proxy/Dockerfile
     restart: unless-stopped
-    depends_on: [management-api, quarantine-service, clamav, presidio-analyzer, mail-inbound, mail-outbound]
-    # SMTP_POLICY_API_KEY (the tenant key) is written here by dev.sh when it seeds the tenant.
+    depends_on: [management-api, quarantine-service, clamav, presidio-analyzer, ai-gateway, mail-inbound, mail-outbound]
+    # SMTP_POLICY_API_KEY (the tenant key) is written here by dev.sh when it seeds the tenant. The
+    # proxy also sends it to the ai-gateway.
     env_file:
       - path: ./.state/proxy.env
         required: false
@@ -207,6 +209,7 @@ services:
       SMTP_RELAY_PORT: "1025"
       SMTP_OUTBOUND_RELAY_HOST: mail-outbound
       SMTP_OUTBOUND_RELAY_PORT: "1025"
+      SMTP_WEBHOOK_ALLOW_PRIVATE_ADDRESSES: "true"
       SMTP_RELAY_TLS_MODE: NONE         # Mailpit has no STARTTLS
       SMTP_POLICY_API_URL: http://management-api:8080/api/v1/policies/dev
       SMTP_POLICY_REFRESH_SECONDS: "10"   # portal edits reach the proxy within ~10 s
@@ -216,6 +219,7 @@ services:
       CLAMAV_HOST: clamav
       CLAMAV_PORT: "3310"
       PRESIDIO_ANALYZER_URL: http://presidio-analyzer:3000
+      AI_GATEWAY_URL: http://ai-gateway:8443   # without a provider key, AI checks fail open (X-SmtpProxy-AI: unscanned)
     ports:
       - "127.0.0.1:2525:2525"   # inbound  (MX-style, no AUTH)
       - "127.0.0.1:2587:2587"   # outbound (submission, AUTH required)

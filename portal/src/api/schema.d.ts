@@ -73,6 +73,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/tenants/{customerId}/ai-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a tenant's AI add-on tier and monthly token budget (operator) */
+        put: operations["setPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/v1/tenants/{customerId}/api-keys": {
         parameters: {
             query?: never;
@@ -153,6 +170,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/{customerId}/ai-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This month's AI usage and budget */
+        get: operations["get_3"];
+        put?: never;
+        /** Add one AI call's tokens (ai-gateway, with the tenant's key) */
+        post: operations["report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers/{customerId}/audit": {
         parameters: {
             query?: never;
@@ -180,6 +215,58 @@ export interface paths {
         get: operations["check"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/sender-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sender history counts and warm-up state */
+        get: operations["summary"];
+        put?: never;
+        post?: never;
+        /** Erase the tenant's sender history */
+        delete: operations["clear"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/sender-history/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask what the history knows about an inbound message's sender (proxy, tenant key) */
+        post: operations["lookup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customerId}/sender-history/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a delivered message's correspondents (proxy, tenant key) */
+        post: operations["observe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -462,7 +549,7 @@ export interface paths {
             cookie?: never;
         };
         /** One message's metadata */
-        get: operations["get_3"];
+        get: operations["get_4"];
         put?: never;
         post?: never;
         /** Delete one message */
@@ -526,9 +613,72 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AiChecks: {
+            inbound?: ("SOURCE_CODE_LEAK" | "FINANCIAL_DATA_LEAK" | "PROPRIETARY_LEAK" | "TONE" | "OFF_BRAND" | "UNAPPROVED_PRICING" | "UNSUPPORTED_CLAIM" | "BEC_ACCOUNT_TAKEOVER" | "BEC_PAYMENT_FRAUD" | "BEC_IMPERSONATION" | "BEC_DATA_REQUEST" | "PHISHING" | "SOCIAL_ENGINEERING")[];
+            outbound?: ("SOURCE_CODE_LEAK" | "FINANCIAL_DATA_LEAK" | "PROPRIETARY_LEAK" | "TONE" | "OFF_BRAND" | "UNAPPROVED_PRICING" | "UNSUPPORTED_CLAIM" | "BEC_ACCOUNT_TAKEOVER" | "BEC_PAYMENT_FRAUD" | "BEC_IMPERSONATION" | "BEC_DATA_REQUEST" | "PHISHING" | "SOCIAL_ENGINEERING")[];
+        };
+        AiConfig: {
+            /** @description Prices and discounts sales may quote (UNAPPROVED_PRICING). */
+            approvedPricing?: string[];
+            /** @description Business email compromise context: VIPs, known vendors, finance contacts. */
+            bec?: components["schemas"]["BecContext"];
+            /** @description Short style guide for TONE and OFF_BRAND, at most 1000 characters. */
+            brandVoice?: string;
+            /** @description Categories to evaluate, per direction; each must belong to its direction. */
+            checks?: components["schemas"]["AiChecks"];
+            /** @description Send mail of a direction with checks to the AI gateway. */
+            enabled?: boolean;
+            /** @description Published facts (SLA, support hours, certifications) that outbound claims are checked against (UNSUPPORTED_CLAIM). */
+            facts?: string[];
+            /**
+             * @description When the gateway fails or times out: OPEN (default) delivers with X-SmtpProxy-AI: unscanned; CLOSED treats the message as SUSPICIOUS_CONTENT, and defers it with 451 when no SUSPICIOUS_CONTENT rule covers its direction.
+             * @enum {string}
+             */
+            failMode?: "OPEN" | "CLOSED";
+            /** @description Wording the brand never uses (OFF_BRAND); also matched exactly on outbound mail. */
+            forbiddenPhrases?: string[];
+            /**
+             * Format: int32
+             * @description Cap on the email text sent; can only lower the gateway's AI_MAX_INPUT_TOKENS.
+             */
+            maxInputTokens?: number;
+            /** @description Internal names that must not leave (PROPRIETARY_LEAK); also matched exactly on outbound mail. At most 100. */
+            proprietaryTerms?: string[];
+            /** @description Remember which external addresses and domains have exchanged delivered mail with this tenant, and the last four characters of the payment details each known vendor has sent, so the BEC checks can see first contact and changed vendor bank details. Off by default. */
+            senderHistory?: boolean;
+            /**
+             * Format: duration
+             * @description Per message; omitted means PT8S, capped by SCAN_ENGINE_TIMEOUT_SECONDS.
+             * @example PT10S
+             */
+            timeout?: string;
+        };
+        AiPlan: {
+            /** Format: int64 */
+            monthlyTokens?: number;
+            tier?: string;
+        };
+        AiUsageView: {
+            customerId?: string;
+            exhausted?: boolean;
+            /** Format: int64 */
+            inputTokens?: number;
+            month?: string;
+            /** Format: int64 */
+            monthlyTokens?: number;
+            /** Format: int64 */
+            outputTokens?: number;
+            /** Format: int32 */
+            percentUsed?: number;
+            /** Format: int64 */
+            requests?: number;
+            tier?: string;
+            /** Format: int64 */
+            usedTokens?: number;
+        };
         AuditEventView: {
             /** @enum {string} */
-            action?: "CUSTOMER_CREATE" | "CUSTOMER_UPDATE" | "CUSTOMER_DELETE" | "CUSTOMER_DELETE_REQUESTED" | "POLICY_UPDATE" | "POLICY_RESTORE" | "POLICY_DELETE" | "SMTP_USER_CREATE" | "SMTP_USER_PASSWORD_RESET" | "SMTP_USER_DELETE" | "API_KEY_ISSUE" | "API_KEY_REVOKE" | "DEPLOYMENT_APPLY" | "DEPLOYMENT_REMOVE" | "DEPLOYMENT_READY" | "DEPLOYMENT_FAILED" | "DEPLOYMENT_REMOVED" | "DEPLOYMENT_REMOVE_FAILED" | "TENANT_STORAGE_PROVISION" | "TENANT_STORAGE_DEPROVISION" | "QUARANTINE_RELEASE" | "QUARANTINE_DELETE";
+            action?: "CUSTOMER_CREATE" | "CUSTOMER_UPDATE" | "CUSTOMER_DELETE" | "CUSTOMER_DELETE_REQUESTED" | "POLICY_UPDATE" | "POLICY_RESTORE" | "POLICY_DELETE" | "SMTP_USER_CREATE" | "SMTP_USER_PASSWORD_RESET" | "SMTP_USER_DELETE" | "API_KEY_ISSUE" | "API_KEY_REVOKE" | "AI_PLAN_UPDATE" | "SENDER_HISTORY_CLEAR" | "DEPLOYMENT_APPLY" | "DEPLOYMENT_REMOVE" | "DEPLOYMENT_READY" | "DEPLOYMENT_FAILED" | "DEPLOYMENT_REMOVED" | "DEPLOYMENT_REMOVE_FAILED" | "TENANT_STORAGE_PROVISION" | "TENANT_STORAGE_DEPROVISION" | "QUARANTINE_RELEASE" | "QUARANTINE_DELETE";
             actor?: string;
             customerId?: string;
             details?: {
@@ -539,6 +689,19 @@ export interface components {
             /** Format: date-time */
             occurredAt?: string;
             target?: string;
+        };
+        BecContext: {
+            /** @description Addresses that may legitimately ask for payment changes. */
+            financeContacts?: string[];
+            /** @description Vendor domains; lookalikes of them are flagged. */
+            knownVendors?: string[];
+            /** @description People worth impersonating, with the addresses they really use (at most 50). */
+            vips?: components["schemas"]["BecVip"][];
+        };
+        BecVip: {
+            addresses?: string[];
+            name: string;
+            title?: string;
         };
         CreateRequest: {
             password?: string;
@@ -673,11 +836,26 @@ export interface components {
              */
             maxMessageBytes?: number;
         };
+        Lookup: {
+            payment?: string[];
+            recipients?: string[];
+            replyToDomain?: string;
+            sender?: string;
+            senderDomain?: string;
+            vendor?: string;
+        };
         Me: {
             customerId?: string;
             /** @enum {string} */
             role?: "OPERATOR" | "CUSTOMER" | "TENANT_KEY" | "POLICY_READER" | "PROVISIONER" | "NONE";
             username?: string;
+        };
+        Observation: {
+            domains?: string[];
+            external?: string[];
+            internal?: string[];
+            payment?: string[];
+            vendor?: string;
         };
         PageMetadata: {
             /** Format: int64 */
@@ -715,18 +893,30 @@ export interface components {
         PolicyRule: {
             /** @enum {string} */
             action?: "REJECT" | "QUARANTINE" | "TAG_AND_FORWARD" | "WEBHOOK_ALERT" | "ALLOW";
+            /** @description AI_FINDING only: the categories that trigger the rule; empty or omitted means any. */
+            categories?: ("SOURCE_CODE_LEAK" | "FINANCIAL_DATA_LEAK" | "PROPRIETARY_LEAK" | "TONE" | "OFF_BRAND" | "UNAPPROVED_PRICING" | "UNSUPPORTED_CLAIM" | "BEC_ACCOUNT_TAKEOVER" | "BEC_PAYMENT_FRAUD" | "BEC_IMPERSONATION" | "BEC_DATA_REQUEST" | "PHISHING" | "SOCIAL_ENGINEERING")[];
             /**
-             * @description TLS_NOT_PQC matches mail that arrived in plain text or over TLS with a classical key exchange. It is weighed against the first matching content rule and the stricter action wins (REJECT, QUARANTINE, TAG_AND_FORWARD, ALLOW); on a tie the content rule wins.
+             * @description AI_FINDING matches an AI inspection finding in the rule's categories at or above minConfidence. TLS_NOT_PQC matches mail that arrived in plain text or over TLS with a classical key exchange. It is weighed against the first matching content rule and the stricter action wins (REJECT, QUARANTINE, TAG_AND_FORWARD, ALLOW); on a tie the content rule wins.
              * @enum {string}
              */
-            condition?: "MALWARE_FOUND" | "PII_DETECTED" | "SUSPICIOUS_CONTENT" | "BLOCKED_MIME_TYPE" | "TLS_NOT_PQC";
+            condition?: "MALWARE_FOUND" | "PII_DETECTED" | "SUSPICIOUS_CONTENT" | "BLOCKED_MIME_TYPE" | "AI_FINDING" | "TLS_NOT_PQC";
             /** Format: double */
             confidenceBelow?: number;
             /** @enum {string} */
             direction?: "INBOUND" | "OUTBOUND" | "ANY";
             entities?: string[];
             headerTag?: string;
+            /**
+             * Format: double
+             * @description AI_FINDING only: trigger at or above this confidence; omitted means any reported finding.
+             */
+            minConfidence?: number;
             name?: string;
+            /**
+             * @description QUARANTINE / REJECT on outbound mail: NONE (default), GENERIC (held for review, no reason) or REASON (why, so the sender can fix it). Must be NONE on INBOUND rules and for BEC_ACCOUNT_TAKEOVER.
+             * @enum {string}
+             */
+            notifySender?: "NONE" | "GENERIC" | "REASON";
             /**
              * Format: int32
              * @description SMTP reply code for REJECT: 5xx rejects, 4xx asks the sender to retry; default 550.
@@ -735,6 +925,8 @@ export interface components {
             rejectMessage?: string;
             /** @enum {string} */
             secondaryAction?: "REJECT" | "QUARANTINE" | "TAG_AND_FORWARD" | "WEBHOOK_ALERT" | "ALLOW";
+            /** @description With notifySender REASON: one line, at most 200 characters, told to the sender instead of the built-in reason. */
+            senderReason?: string;
             webhookAlert?: boolean;
             webhookUrl?: string;
         };
@@ -778,6 +970,19 @@ export interface components {
              */
             timeout?: string;
         };
+        QuarantineAiFinding: {
+            /** @description e.g. BEC_PAYMENT_FRAUD */
+            category?: string;
+            /**
+             * Format: double
+             * @description 0 to 1
+             */
+            confidence?: number;
+            /** @description Requested action and claimed identity; never quotes the message */
+            reason?: string;
+            /** @description LOW, MEDIUM or HIGH */
+            severity?: string;
+        };
         QuarantineBulkItemResult: {
             /** Format: uuid */
             id?: string;
@@ -819,6 +1024,8 @@ export interface components {
             truncated?: boolean;
         };
         QuarantineMessage: {
+            /** @description AI inspection findings (Phase 10); empty when none */
+            aiFindings?: components["schemas"]["QuarantineAiFinding"][];
             customerId?: string;
             /** Format: date-time */
             expiresAt?: string;
@@ -901,10 +1108,27 @@ export interface components {
             url?: string;
         };
         ScanningConfig: {
+            /** @description AI content inspection through the shared ai-gateway (Phase 10). Off when omitted. Each checked message costs LLM tokens. */
+            ai?: components["schemas"]["AiConfig"];
             clamav?: components["schemas"]["EngineConfig"];
             opennlp?: components["schemas"]["EngineConfig"];
             presidio?: components["schemas"]["PresidioConfig"];
             tika?: components["schemas"]["TikaConfig"];
+        };
+        Summary: {
+            /** Format: int64 */
+            contacts?: number;
+            /** Format: int64 */
+            domains?: number;
+            learning?: boolean;
+            /** Format: int32 */
+            retentionDays?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: int64 */
+            vendorPaymentDetails?: number;
+            /** Format: int32 */
+            warmupDays?: number;
         };
         TenantOverview: {
             contactEmail?: string;
@@ -924,6 +1148,12 @@ export interface components {
         TlsConfig: {
             /** @description Refuse inbound mail (port 25) sent without STARTTLS, with 530 5.7.0. Off by default: RFC 3207 forbids a public MX from requiring TLS of every sender. */
             requireInbound?: boolean;
+        };
+        UsageReport: {
+            /** Format: int64 */
+            inputTokens?: number;
+            /** Format: int64 */
+            outputTokens?: number;
         };
         UserView: {
             /** Format: date-time */
@@ -954,7 +1184,7 @@ export interface operations {
         parameters: {
             query?: {
                 customerId?: string;
-                action?: ("CUSTOMER_CREATE" | "CUSTOMER_UPDATE" | "CUSTOMER_DELETE" | "CUSTOMER_DELETE_REQUESTED" | "POLICY_UPDATE" | "POLICY_RESTORE" | "POLICY_DELETE" | "SMTP_USER_CREATE" | "SMTP_USER_PASSWORD_RESET" | "SMTP_USER_DELETE" | "API_KEY_ISSUE" | "API_KEY_REVOKE" | "DEPLOYMENT_APPLY" | "DEPLOYMENT_REMOVE" | "DEPLOYMENT_READY" | "DEPLOYMENT_FAILED" | "DEPLOYMENT_REMOVED" | "DEPLOYMENT_REMOVE_FAILED" | "TENANT_STORAGE_PROVISION" | "TENANT_STORAGE_DEPROVISION" | "QUARANTINE_RELEASE" | "QUARANTINE_DELETE")[];
+                action?: ("CUSTOMER_CREATE" | "CUSTOMER_UPDATE" | "CUSTOMER_DELETE" | "CUSTOMER_DELETE_REQUESTED" | "POLICY_UPDATE" | "POLICY_RESTORE" | "POLICY_DELETE" | "SMTP_USER_CREATE" | "SMTP_USER_PASSWORD_RESET" | "SMTP_USER_DELETE" | "API_KEY_ISSUE" | "API_KEY_REVOKE" | "AI_PLAN_UPDATE" | "SENDER_HISTORY_CLEAR" | "DEPLOYMENT_APPLY" | "DEPLOYMENT_REMOVE" | "DEPLOYMENT_READY" | "DEPLOYMENT_FAILED" | "DEPLOYMENT_REMOVED" | "DEPLOYMENT_REMOVE_FAILED" | "TENANT_STORAGE_PROVISION" | "TENANT_STORAGE_DEPROVISION" | "QUARANTINE_RELEASE" | "QUARANTINE_DELETE")[];
                 actor?: string;
                 from?: string;
                 to?: string;
@@ -1069,6 +1299,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    setPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
             };
         };
     };
@@ -1309,10 +1565,58 @@ export interface operations {
             };
         };
     };
+    get_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AiUsageView"];
+                };
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsageReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
     tenantLog: {
         parameters: {
             query?: {
-                action?: ("CUSTOMER_CREATE" | "CUSTOMER_UPDATE" | "CUSTOMER_DELETE" | "CUSTOMER_DELETE_REQUESTED" | "POLICY_UPDATE" | "POLICY_RESTORE" | "POLICY_DELETE" | "SMTP_USER_CREATE" | "SMTP_USER_PASSWORD_RESET" | "SMTP_USER_DELETE" | "API_KEY_ISSUE" | "API_KEY_REVOKE" | "DEPLOYMENT_APPLY" | "DEPLOYMENT_REMOVE" | "DEPLOYMENT_READY" | "DEPLOYMENT_FAILED" | "DEPLOYMENT_REMOVED" | "DEPLOYMENT_REMOVE_FAILED" | "TENANT_STORAGE_PROVISION" | "TENANT_STORAGE_DEPROVISION" | "QUARANTINE_RELEASE" | "QUARANTINE_DELETE")[];
+                action?: ("CUSTOMER_CREATE" | "CUSTOMER_UPDATE" | "CUSTOMER_DELETE" | "CUSTOMER_DELETE_REQUESTED" | "POLICY_UPDATE" | "POLICY_RESTORE" | "POLICY_DELETE" | "SMTP_USER_CREATE" | "SMTP_USER_PASSWORD_RESET" | "SMTP_USER_DELETE" | "API_KEY_ISSUE" | "API_KEY_REVOKE" | "AI_PLAN_UPDATE" | "SENDER_HISTORY_CLEAR" | "DEPLOYMENT_APPLY" | "DEPLOYMENT_REMOVE" | "DEPLOYMENT_READY" | "DEPLOYMENT_FAILED" | "DEPLOYMENT_REMOVED" | "DEPLOYMENT_REMOVE_FAILED" | "TENANT_STORAGE_PROVISION" | "TENANT_STORAGE_DEPROVISION" | "QUARANTINE_RELEASE" | "QUARANTINE_DELETE")[];
                 actor?: string;
                 from?: string;
                 to?: string;
@@ -1359,6 +1663,100 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Summary"];
+                };
+            };
+        };
+    };
+    clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lookup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Lookup"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    observe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Observation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
             };
         };
     };
@@ -1852,7 +2250,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;

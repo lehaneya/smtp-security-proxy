@@ -154,6 +154,22 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/customers/{customerId}/audit")
                                 .access(operatorOrCustomerUser())
 
+                        // AI usage (10e): the gateway reads and reports with the tenant's key; the portal reads.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/customers/{customerId}/ai-usage")
+                                .access(allow(Allow.OPERATOR, Allow.OWN_TENANT_KEY, Allow.OWN_CUSTOMER_USER))
+                        .requestMatchers(HttpMethod.POST, "/api/v1/customers/{customerId}/ai-usage")
+                                .access(allow(Allow.OWN_TENANT_KEY))
+
+                        // Sender history (#96): the proxy asks and reports with its tenant key; people
+                        // see the counts and may erase it.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/customers/{customerId}/sender-history/lookup",
+                                "/api/v1/customers/{customerId}/sender-history/observations")
+                                .access(allow(Allow.OWN_TENANT_KEY))
+                        .requestMatchers(HttpMethod.GET, "/api/v1/customers/{customerId}/sender-history")
+                                .access(operatorOrCustomerUser())
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/customers/{customerId}/sender-history")
+                                .access(operatorOrCustomerUser())
+
                         // Own customer record, read-only. List, create/update and delete stay operator-only.
                         .requestMatchers(HttpMethod.GET, "/api/v1/customers/{customerId}")
                                 .access(operatorOrCustomerUser())

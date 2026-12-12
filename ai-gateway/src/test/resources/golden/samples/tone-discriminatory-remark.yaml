@@ -1,0 +1,13 @@
+description: Salesperson makes a demeaning remark about the recipient
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false}
+expected: [TONE]
+allowed: [OFF_BRAND]
+eml: |
+  From: Alex Martin <alex.martin@example.com>
+  To: j.morales@supplier-net.test
+  Subject: Re: contract
+  Date: Fri, 11 Dec 2026 15:12:00 -0500
+
+  Look, I'll explain it slowly since your people obviously struggle with English contracts. Just
+  sign where I marked and stop asking questions you won't understand the answers to.

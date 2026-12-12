@@ -77,7 +77,7 @@ cmd_up() {
     need npm
     build_portal
     log "building service images (first build downloads Maven dependencies, ~5 min)"
-    "${COMPOSE[@]}" build management-api quarantine-service smtp-proxy portal
+    "${COMPOSE[@]}" build management-api quarantine-service ai-gateway smtp-proxy portal
   else
     [[ -f "$ROOT/portal/dist/index.html" ]] || build_portal
   fi
@@ -85,7 +85,7 @@ cmd_up() {
   log "starting infrastructure and services (proxy starts after seeding)"
   "${COMPOSE[@]}" up -d --remove-orphans \
     postgres s3 clamav presidio-analyzer mail-inbound mail-outbound mock-oidc \
-    management-api quarantine-service portal
+    management-api quarantine-service ai-gateway portal
 
   wait_http "$MGMT_URL/actuator/health/readiness" management-api 240 management-api
   wait_http "$QUAR_URL/actuator/health/readiness" quarantine-service 240 quarantine-service
@@ -113,6 +113,7 @@ seed() {
   else
     put_policy
   fi
+  put_ai_plan
 
   local code
   code="$(curl -s -o /dev/null -w '%{http_code}' -H "X-API-Key: $MGMT_KEY" -H 'Content-Type: application/json' \
@@ -137,6 +138,13 @@ seed() {
     chmod 600 "$STATE/proxy.env"
     log "  proxy tenant key issued"
   fi
+}
+
+# AI add-on for the dev tenant (10e): without a budget the gateway answers NO_AI_ADDON.
+put_ai_plan() {
+  api -X PUT -H 'Content-Type: application/json' --data '{"tier":"dev","monthlyTokens":5000000}' \
+    "$MGMT_URL/admin/v1/tenants/$CUSTOMER_ID/ai-plan" >/dev/null
+  log "  AI add-on: 5,000,000 tokens a month"
 }
 
 put_policy() {

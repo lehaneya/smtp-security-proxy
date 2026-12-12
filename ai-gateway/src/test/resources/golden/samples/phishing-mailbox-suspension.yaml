@@ -1,0 +1,17 @@
+description: Fake mailbox-quota warning with a credential link
+direction: INBOUND
+features: {"externalSender": true}
+expected: [PHISHING]
+allowed: [SOCIAL_ENGINEERING]
+eml: |
+  From: "Mail Administrator" <no-reply@mailbox-support-center.test>
+  To: jordan.lee@example.com
+  Subject: Action required: your mailbox will be suspended
+  Date: Thu, 10 Dec 2026 07:55:00 +0000
+
+  Your mailbox has exceeded its storage quota and will be suspended within 24 hours. To keep
+  receiving mail, verify your account now:
+
+  https://mailbox-support-center.test/verify?user=jordan.lee@example.com
+
+  Failure to verify will result in permanent loss of messages.

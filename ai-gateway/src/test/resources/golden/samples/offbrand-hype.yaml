@@ -1,0 +1,17 @@
+description: AI-drafted sales mail in hype style the brand voice forbids, with a forbidden phrase
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false, "forbiddenPhrasesFound": ["risk-free", "best in the world"]}
+expected: [OFF_BRAND]
+allowed: [UNSUPPORTED_CLAIM]
+eml: |
+  From: Alex Martin <alex.martin@example.com>
+  To: ops@northwind-retail.test
+  Subject: THE BEST DEAL YOU WILL SEE ALL YEAR!!!
+  Date: Mon, 7 Dec 2026 10:00:00 -0500
+
+  Hey there!!! 🚀🚀
+
+  Get ready to SUPERCHARGE your workflow with the BEST IN THE WORLD platform! It's totally
+  risk-free and an absolute game-changer, no cap. Don't miss out, act NOW!!!
+
+  Cheers!!!

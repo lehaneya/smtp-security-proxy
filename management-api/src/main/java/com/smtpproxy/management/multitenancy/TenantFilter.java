@@ -32,6 +32,11 @@ public class TenantFilter extends OncePerRequestFilter {
             "/api/v1/customers/{customerId}/smtp-users/**",
             // Audit entries are in public, but the same format and own-tenant checks (9e).
             "/api/v1/customers/{customerId}/audit",
+            // AI usage is in public too; the context lets a budget alert read the tenant's webhook (10e).
+            "/api/v1/customers/{customerId}/ai-usage",
+            // Sender history for the BEC checks, in the tenant schema (#96).
+            "/api/v1/customers/{customerId}/sender-history",
+            "/api/v1/customers/{customerId}/sender-history/**",
             // No tenant schema here (passed through to quarantine-service, 9d), but the same
             // format and own-tenant checks.
             "/api/v1/quarantine/{customerId}",

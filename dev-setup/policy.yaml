@@ -2,6 +2,9 @@
 # Rules are checked top to bottom and the first match wins, so each sample message in
 # README.md ends up somewhere different.
 customerId: dev
+domains:
+  outbound: [dev.test]           # MAIL FROM on :2587; also where notifySender notices may go
+
 scanning:
   clamav:
     enabled: true
@@ -17,6 +20,25 @@ scanning:
     enabled: true
     maxAttachmentBytes: 10485760
     blockedMimeTypes: []   # [] = Tika's built-in list (executables, scripts, ...)
+  ai:                      # AI inspection through the ai-gateway (needs a provider key; see README)
+    enabled: true
+    timeout: PT8S
+    failMode: OPEN         # gateway down or no key → delivered with X-SmtpProxy-AI: unscanned
+    checks:
+      inbound: [BEC_PAYMENT_FRAUD, BEC_IMPERSONATION, BEC_DATA_REQUEST, PHISHING, SOCIAL_ENGINEERING]
+      outbound: [BEC_ACCOUNT_TAKEOVER, SOURCE_CODE_LEAK, FINANCIAL_DATA_LEAK, PROPRIETARY_LEAK,
+                 TONE, OFF_BRAND, UNAPPROVED_PRICING, UNSUPPORTED_CLAIM]
+    bec:
+      vips:
+        - { name: "Dana Ruiz", title: "CEO", addresses: ["dana.ruiz@dev.test"] }
+      knownVendors: ["acme-supplies.com"]
+      financeContacts: ["ap@dev.test"]
+    senderHistory: true            # first contact and changed vendor bank details (#96)
+    proprietaryTerms: ["Project Falcon"]
+    forbiddenPhrases: ["guaranteed returns", "risk-free"]
+    brandVoice: "Friendly, plain English, no hype, no exclamation marks."
+    facts: ["Support hours are 9-5 ET, Mon-Fri", "SLA is 99.9% monthly uptime"]
+    approvedPricing: ["Pro plan $49/user/month", "Max discount 15% on annual billing"]
 rules:
   - name: block-malware          # EICAR test file → 550, either direction
     condition: MALWARE_FOUND
@@ -33,6 +55,7 @@ rules:
     condition: PII_DETECTED
     entities: [CREDIT_CARD, US_SSN]
     action: QUARANTINE
+    notifySender: REASON         # usually a mistake: the sender is told why (no content quoted)
   - name: hold-inbound-ssn       # SSN arriving → quarantine
     direction: INBOUND
     condition: PII_DETECTED
@@ -44,6 +67,60 @@ rules:
     entities: [CREDIT_CARD]
     action: TAG_AND_FORWARD
     headerTag: "X-DLP-Alert: credit-card"
+  - name: ai-bec-high            # likely business email compromise → quarantine + webhook
+    direction: INBOUND
+    condition: AI_FINDING
+    categories: [BEC_PAYMENT_FRAUD, BEC_IMPERSONATION, BEC_DATA_REQUEST]
+    minConfidence: 0.8
+    action: QUARANTINE
+    webhookAlert: true
+  - name: ai-bec-medium          # possible BEC → delivered with a warning header
+    direction: INBOUND
+    condition: AI_FINDING
+    categories: [BEC_PAYMENT_FRAUD, BEC_IMPERSONATION, BEC_DATA_REQUEST]
+    minConfidence: 0.5
+    action: TAG_AND_FORWARD
+    headerTag: "X-SmtpProxy-AI-Warning: possible BEC - verify by phone"
+  - name: ai-bec-takeover        # own mailbox sending bank-detail changes → hold; the sender may be the attacker
+    direction: OUTBOUND
+    condition: AI_FINDING
+    categories: [BEC_ACCOUNT_TAKEOVER]
+    minConfidence: 0.7
+    action: QUARANTINE
+    webhookAlert: true
+  - name: ai-leak                # source code, financials or Project Falcon leaving → hold
+    direction: OUTBOUND
+    condition: AI_FINDING
+    categories: [SOURCE_CODE_LEAK, FINANCIAL_DATA_LEAK, PROPRIETARY_LEAK]
+    minConfidence: 0.7
+    action: QUARANTINE
+    notifySender: GENERIC        # "held for review", no reason: don't teach an insider
+  - name: ai-pricing-claims      # a price or promise the company doesn't stand behind → hold
+    direction: OUTBOUND
+    condition: AI_FINDING
+    categories: [UNAPPROVED_PRICING, UNSUPPORTED_CLAIM]
+    minConfidence: 0.7
+    action: QUARANTINE
+    notifySender: REASON         # usually an honest mistake: say why so it can be fixed
+  - name: ai-tone-brand          # tone and brand: tag only while tuning
+    direction: OUTBOUND
+    condition: AI_FINDING
+    categories: [TONE, OFF_BRAND]
+    action: TAG_AND_FORWARD
+    headerTag: "X-SmtpProxy-AI-Brand: review"
+  - name: ai-phishing-high
+    direction: INBOUND
+    condition: AI_FINDING
+    categories: [PHISHING, SOCIAL_ENGINEERING]
+    minConfidence: 0.8
+    action: QUARANTINE
+  - name: ai-phishing-medium
+    direction: INBOUND
+    condition: AI_FINDING
+    categories: [PHISHING, SOCIAL_ENGINEERING]
+    minConfidence: 0.5
+    action: TAG_AND_FORWARD
+    headerTag: "X-SmtpProxy-AI-Warning: possible phishing"
 relay:                           # inbound mail → Mailpit "mail-inbound" (UI :8026)
   upstreamHost: mail-inbound
   upstreamPort: 1025

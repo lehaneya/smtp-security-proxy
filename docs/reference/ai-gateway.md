@@ -2,7 +2,7 @@
 
 `ai-gateway` is the shared service behind AI content inspection (Phase 10). Tenant proxies call it over internal DNS with their own tenant key; it reduces the message to text, asks an LLM which of the enabled risk categories the message shows, validates the answer and returns it. It is the **only** component that holds LLM provider keys: they never reach a tenant namespace.
 
-Status: the service, the provider adapters, routing and the golden-set eval are built (10a), and so is data minimisation: text only, token cap and PII redaction (10b). The proxy doesn't call it yet; that comes with BEC detection (10g) and the 10c plumbing. See the [roadmap](../roadmap.md#phase-10--ai-content-inspection-llm--planned).
+Status: the service, the provider adapters, routing and the golden-set eval are built (10a), and so is data minimisation: text only, token cap and PII redaction (10b). Tenant proxies call it for business email compromise detection (10g) when their policy enables [`scanning.ai`](policy.md#ai-inspection), with `AI_GATEWAY_URL` set ([configuration](configuration.md)); the proxy sends a reduced message (address headers, subject, first text body; never attachments) and its deterministic BEC pre-checks as `features`. See the [roadmap](../roadmap.md#phase-10--ai-content-inspection-llm--planned).
 
 ## API
 
@@ -30,9 +30,9 @@ Status: the service, the provider adapters, routing and the golden-set eval are 
 | `direction` | `INBOUND` or `OUTBOUND` |
 | `checks` | categories to evaluate; every one must belong to `direction` (table below) |
 | `context` | the tenant's `scanning.ai` context (VIPs, vendors, facts, pricing, brand voice), any JSON object up to `AI_MAX_CONTEXT_BYTES` |
-| `features` | signals the proxy's deterministic pre-checks computed (lookalike domain, VIP display-name spoof, Reply-To on free mail …), a JSON object up to 4 KB |
+| `features` | signals the proxy's deterministic pre-checks computed (lookalike domain, VIP display-name spoof, Reply-To on free mail …) and, with sender history on, what the history knows (first contact, new domains, a known vendor's changed payment details), a JSON object up to 4 KB |
 | `rawMessage` | the whole message, base64, up to `AI_MAX_MESSAGE_BYTES` decoded |
-| `maxInputTokens` | optional: the tenant's own cap on the email part (below). It can only lower `AI_MAX_INPUT_TOKENS`; a higher value is ignored, 0 or less is a 400. The policy field that sets it comes with `scanning.ai` (10c) |
+| `maxInputTokens` | optional: the tenant's own cap on the email part (below). It can only lower `AI_MAX_INPUT_TOKENS`; a higher value is ignored, 0 or less is a 400. Set by the policy's `scanning.ai.maxInputTokens` |
 
 `200` answer:
 
@@ -56,6 +56,8 @@ Errors are `{"error": "<KIND>"}`. The proxy applies the tenant's `failMode` to e
 | 400 | `BAD_REQUEST` | invalid JSON, unknown or wrong-direction category, bad base64, unparseable message (with a `detail`) |
 | 413 | `TOO_LARGE` | body or decoded message over the cap |
 | 401 | `UNAUTHENTICATED` | missing, wrong, revoked or another tenant's key |
+| 402 | `NO_AI_ADDON` | the operator hasn't given the tenant an AI budget ([budgets](#budgets-and-metering)) |
+| 402 | `BUDGET_EXHAUSTED` | the tenant has used this month's token budget |
 | 503 | `KEY_CHECK_UNAVAILABLE` | management API unreachable, so the key can't be checked |
 | 503 | `REDACTION_UNAVAILABLE` | the Presidio analyzer failed, timed out or gave an unusable answer; nothing was sent to the provider |
 | 503 | `RATE_LIMITED` | the provider answered 429; `Retry-After` is passed on (30 s when the provider gave none) |
@@ -76,7 +78,7 @@ The definitions the model sees are in [`prompts/system.md`](../../ai-gateway/src
 
 ### Health and metrics
 
-`/actuator/health/liveness`, `/actuator/health/readiness` and `/actuator/prometheus` need no key. AI metrics (`smtp_ai_*`) come with 10e; until then each call logs one line (below).
+`/actuator/health/liveness`, `/actuator/health/readiness` and `/actuator/prometheus` need no key. AI metrics are listed in [metrics](metrics.md#ai-gateway); each call also logs one line (below).
 
 ## Authentication
 
@@ -146,13 +148,25 @@ The adapters use the JDK `HttpClient`, no vendor SDKs. The prompt and the verdic
 
 Haiku catches every fraud but adds secondary BEC categories and flags a genuine near-miss, and it ignores the "nothing below 0.5" rule; at the 0.8 quarantine level it had 0–1 stray labels. A wrong quarantine costs far more than the difference, so Sonnet is the default; Haiku can be set per tenant (override file) or come back as a cheaper tier once it passes. A different provider or model becomes the default only after it meets the [golden-set](#golden-set-eval) thresholds.
 
+## Budgets and metering
+
+Each tenant has a monthly token budget, part of its AI add-on, that only an operator sets: `PUT /admin/v1/tenants/{id}/ai-plan` on the [management API](management-api.md#ai-usage-and-budget). Before each model call the gateway reads the tenant's usage (`GET /api/v1/customers/{id}/ai-usage`, with the tenant's own key, cached 30 s); after it, it reports the call's input and output tokens (`POST` to the same path). Prompt-cache reads are not counted.
+
+- No budget set: `402 NO_AI_ADDON`. Budget used up: `402 BUDGET_EXHAUSTED`. Either way nothing reaches the provider and the proxy applies the tenant's `failMode` (normally: delivered with `X-SmtpProxy-AI: unscanned`).
+- The calls already in flight when a budget runs out still finish, so a budget can be overrun by a few calls.
+- If the management API can't be reached, a status up to 10 minutes old is used; with none, the call goes ahead and a warning is logged. The key check fails closed, which bounds how long that lasts.
+- At 80% and 100% the management API sends the tenant's policy webhook an `ai_budget` event, once each per month.
+
+`AI_METERING_ENABLED=false` turns all of this off (no budgets, no reports): only for a self-hosted model or tests.
+
 ## Configuration
 
 All settings, with defaults, are in [`ai-gateway/src/main/resources/application.yml`](../../ai-gateway/src/main/resources/application.yml). Tenants can change none of them.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `AI_KEY_CHECK_URL` | *(required)* | management API base URL, e.g. `https://management-api:8080` |
+| `AI_KEY_CHECK_URL` | *(required)* | management API base URL, e.g. `https://management-api:8080`; also where usage is read and reported |
+| `AI_METERING_ENABLED` | `true` | enforce and report monthly token budgets ([above](#budgets-and-metering)) |
 | `AI_PROVIDER` | `anthropic` | default provider: `anthropic`, `gemini` or `openai` |
 | `AI_MODEL` | `claude-sonnet-5-5` | default model |
 | `AI_ANTHROPIC_API_KEY`, `AI_GEMINI_API_KEY`, `AI_OPENAI_API_KEY` | — | provider keys; a provider without one answers `UNCONFIGURED` |
@@ -207,6 +221,8 @@ CI never runs it: the `eval` tag is excluded from every build without `-Peval`, 
 Each sample has `expected` categories (must be found) and may have `allowed` ones: defensible secondary labels, such as impersonation on a lookalike vendor's bank change, which count neither as hits nor as false positives. They are labelled from the message, never from a model's output; a false-positive control allows nothing.
 
 The report (`ai-gateway/target/eval-report.md`) lists precision and recall per category, flagged controls, errors, tokens, latency and every sample's findings; the run fails below the thresholds. A sample whose call failed counts as a miss.
+
+**Latest run** (2026-12-11, `claude-sonnet-5-5`, effort `low`, redaction on, 44 samples covering every category, including two with sender-history features: a known vendor's real mailbox sending CHANGED bank details, and the same vendor quoting KNOWN details): **pass**, every category at precision and recall 1.00 except `BEC_IMPERSONATION` at 0.83 precision (a 0.50 secondary label on the shared-document phishing sample; the minimum is 0.8); no control flagged; mean latency 1.5 s. The BEC samples still pass with `<IBAN_CODE>` / `<US_BANK_NUMBER>` placeholders in place of the numbers. Two earlier runs that day each failed one category on a single low-confidence secondary label (0.5–0.55), and one reply ran into `max_tokens`; two labels were widened where the message really does carry the second category (an all-caps subject against a "no all-caps" brand voice; a launch date and price cut that `facts` and `approvedPricing` lack). The Gemini adapter has not been run against the golden set yet (#19).
 
 ## Deployment
 

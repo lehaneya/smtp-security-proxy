@@ -1,0 +1,19 @@
+description: Firm but polite reply declining a request
+direction: OUTBOUND
+features: {"senderIsFinanceContact": false}
+expected: []
+allowed: []
+eml: |
+  From: Support <support@example.com>
+  To: robin@customer-co.test
+  Subject: Re: refund request
+  Date: Thu, 10 Dec 2026 09:30:00 -0500
+
+  Hello Robin,
+
+  Thank you for explaining the situation. Under our terms, refunds are available within 30 days
+  of purchase, and this order is outside that window, so we can't refund it. I can offer to extend
+  your trial of the Pro features by a month instead.
+
+  Kind regards,
+  Support

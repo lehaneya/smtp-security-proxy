@@ -3,6 +3,7 @@ package com.smtpproxy.ai.api;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smtpproxy.ai.auth.TenantKeyFilter;
+import com.smtpproxy.ai.budget.BudgetGuard;
 import com.smtpproxy.ai.llm.LlmException;
 import com.smtpproxy.ai.minimise.RedactionException;
 import com.smtpproxy.ai.routing.AiSettings;
@@ -20,7 +21,7 @@ import java.util.Map;
 /**
  * {@code POST /v1/inspect}. The body is read with a hard cap before it is parsed, so an
  * oversized request can't fill memory. Errors are {@code {"error": KIND}}: 400/413 for a bad
- * request, 503 for a provider failure (with {@code Retry-After} on rate limiting), 504 for a
+ * request, 402 when the tenant has no AI add-on or budget left, 503 for a provider failure (with {@code Retry-After} on rate limiting), 504 for a
  * timeout. The proxy applies the tenant's failure mode to anything but 200.
  */
 @RestController
@@ -52,13 +53,19 @@ public class InspectController {
         } catch (JsonProcessingException e) {
             throw new BadRequestException("body is not a valid inspect request");
         }
-        return service.inspect(tenant, req);
+        return service.inspect(tenant, (String) http.getAttribute(TenantKeyFilter.KEY_ATTRIBUTE), req);
     }
 
     @ExceptionHandler(BadRequestException.class)
     ResponseEntity<Map<String, String>> badRequest(BadRequestException e) {
         return ResponseEntity.status(e.status())
                 .body(Map.of("error", e.status() == 413 ? "TOO_LARGE" : "BAD_REQUEST", "detail", e.getMessage()));
+    }
+
+    /** 402: no AI add-on, or this month's budget is used up. The proxy applies the tenant's failure mode. */
+    @ExceptionHandler(BudgetGuard.Refused.class)
+    ResponseEntity<Map<String, String>> budget(BudgetGuard.Refused e) {
+        return ResponseEntity.status(402).body(Map.of("error", e.code()));
     }
 
     /** Unredacted text is never sent: the proxy applies the tenant's failure mode instead. */

@@ -48,6 +48,22 @@ spec:
         - protocol: TCP
           port: {{ $.Values.smtp.relay.port }}
     {{- end }}
+    # Webhook alerts: the internet only, never internal ranges (backstop to the proxy's own
+    # address check, see WebhookAddressGuard).
+    {{- with .Values.networkPolicy.webhookEgress }}
+    {{- if .enabled }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml .exceptCIDRs | nindent 14 }}
+      ports:
+        {{- range .ports }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+    {{- end }}
+    {{- end }}
     # In-cluster services: management-api, quarantine-service, clamd, presidio
     - to:
         - namespaceSelector: {}
